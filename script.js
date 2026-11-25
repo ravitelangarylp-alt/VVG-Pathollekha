@@ -253,20 +253,20 @@ function generatePradarshiniBoard() {
                 let desc = log['विवरणम् (Lesson Description)'] || "";
                 
                 if (desc.includes("ರದ್ದು") || desc.includes("ತಗೊಂಡಿಲ್ಲ") || desc.includes("Cancelled") || attendance === "0" || attendance.includes("ರದ್ದಮ್")) {
-                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #FFB74D; background-color: #FFF3E0; color: #E65100; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #E53935; background-color: #FFEBEE; color: #C62828; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                         ${timeStr}${titleStr}
-                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #FFB74D; padding-top:5px;">⚠️ पाठः न जातः</div>
+                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #E53935; padding-top:5px;">✗ न जातः</div>
                     </div>`;
                 } else {
-                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #81C784; background-color: #E8F5E9; color: #2E7D32; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #4CAF50; background-color: #E8F5E9; color: #1B5E20; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                         ${timeStr}${titleStr}
-                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #81C784; padding-top:5px;">✅ सम्पन्नम्</div>
+                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #4CAF50; padding-top:5px;">✓ सम्पन्नम्</div>
                     </div>`;
                 }
             } else {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #E0E0E0; background-color: #F5F5F5; color: #757575; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #FBC02D; background-color: #FFFDE7; color: #B76E00; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                     ${timeStr}${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #CCC; padding-top:5px;">➖ उल्लेखः नास्ति</div>
+                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #FBC02D; padding-top:5px;">— नास्ति</div>
                 </div>`;
             }
         });
@@ -278,14 +278,14 @@ function generatePradarshiniBoard() {
             let titleStr = `<div style="font-size:1.05rem;">${duty}</div><div style="font-size:0.9rem; margin-bottom:5px;">(दायित्वम्)</div>`;
 
             if (dutyLog) {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #64B5F6; background-color: #E3F2FD; color: #1565C0; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #4CAF50; background-color: #E8F5E9; color: #1B5E20; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                     ${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #64B5F6; padding-top:5px;">🛡️ सम्पन्नम्</div>
+                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #4CAF50; padding-top:5px;">✓ सम्पन्नम्</div>
                 </div>`;
             } else {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #E0E0E0; background-color: #FAFAFA; color: #9E9E9E; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px dashed #FBC02D; background-color: #FFFDE7; color: #B76E00; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
                     ${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #CCC; padding-top:5px;">➖ उल्लेखः नास्ति</div>
+                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #FBC02D; padding-top:5px;">— नास्ति</div>
                 </div>`;
             }
         });
@@ -345,15 +345,17 @@ function getTimetableData(targetDateStr) {
                     const btmBorder = (classes.length > 1 && idx === 0) ? 'split-top' : ''; 
                     const key = makeKey(cls.ach, cls.originalGana, cls.sub);
                     
-                    if(yMap[key]) { 
+if(yMap[key]) { 
                         let isCancelled = (yMap[key].att || "").includes('रद्दम्');
-                        let cellStyle = isCancelled ? `background-color:#FFF3E0; border:2px solid #FFB74D; color:#E65100; cursor:pointer; height:100%; padding:5px;` : `padding:5px; height:100%;`;
+                        let cellStyle = isCancelled 
+                            ? `background-color:#FFEBEE; border:2px solid #E53935; color:#C62828; cursor:pointer; height:100%; padding:5px;` 
+                            : `background-color:#E8F5E9; border:2px solid #4CAF50; color:#1B5E20; cursor:pointer; height:100%; padding:5px;`;
                         let txtClass = isCancelled ? `` : vClass;
-                        let achStyle = isCancelled ? `color:#E65100; font-weight:bold;` : `color:#1B5E20; font-weight:bold;`;
+                        let achStyle = isCancelled ? `color:#C62828; font-weight:bold;` : `color:#1B5E20; font-weight:bold;`;
 
                         html += `<div class="${btmBorder} cell-submitted ${txtClass}" style="${cellStyle}" onclick="showDescModal('${cls.sub}', '${escapeQuotes(yMap[key].desc)}', '${escapeQuotes(yMap[key].att)}')"><div class="tooltip-text">${yMap[key].desc}</div>${cls.sub} <span class="acharya-name" style="${achStyle}">${cls.ach}</span></div>`; 
                     } else { 
-                        html += `<div class="${btmBorder} cell-unsubmitted ${vClass}" style="padding:5px; height:100%;">${cls.sub} <span class="acharya-name">${cls.ach}</span></div>`; 
+                        html += `<div class="${btmBorder} cell-unsubmitted ${vClass}" style="background-color:#FFFDE7; border:2px solid #FBC02D; color:#B76E00; padding:5px; height:100%;">${cls.sub} <span class="acharya-name" style="color:#B76E00; font-weight:bold;">${cls.ach}</span></div>`; 
                     }
                 }); 
                 html += classes.length === 1 ? `</td>` : `</div></td>`;
@@ -1424,3 +1426,145 @@ function downloadPareeksheGroupPDF(vedapatha, examinerNum) {
         alert("Error generating PDF. Please try again."); document.body.removeChild(reportDiv); btn.innerText = originalText; btn.disabled = false;
     });
 }
+
+window.downloadPradarshiniPDF = function() {
+    const btn = document.getElementById('btnDownloadBoardPDF');
+    const dateInput = document.getElementById('boardDate').value;
+    if (!dateInput) {
+        alert("कृपया दिनाङ्कं चिनोतु! (Please select a date)");
+        return;
+    }
+    const originalText = btn.innerText;
+    btn.innerText = "⏳ Generating...";
+    btn.disabled = true;
+
+    const sanskritDate = getSanskritDayAndDate(dateInput);
+    const reportDiv = document.createElement('div');
+    reportDiv.id = 'pradarshiniPDFContent';
+    reportDiv.style.position = 'absolute';
+    reportDiv.style.top = '-9999px';
+    reportDiv.style.left = '-9999px';
+    reportDiv.style.width = '740px';
+    reportDiv.style.background = 'white';
+    reportDiv.style.color = 'black';
+    reportDiv.style.fontFamily = "'Laila', sans-serif";
+    reportDiv.style.fontSize = '10.5px';
+    reportDiv.style.padding = '20px';
+    reportDiv.style.boxSizing = 'border-box';
+    reportDiv.style.overflow = 'hidden';
+
+    let tableHtml = `
+        <div style="text-align: center; margin-bottom: 15px; border-bottom: 2px solid #000; padding-bottom: 10px;">
+            <h2 style="margin: 0; font-size: 17px; font-weight: bold;">वेदविज्ञानगुरुकुलम् — पाठोल्लेख-प्रदर्शिनी</h2>
+            <p style="margin: 5px 0 0 0; font-size: 12px;">${sanskritDate}</p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 10.5px; table-layout: fixed;">
+            <thead>
+                <tr style="background: #000; color: #fff;">
+                    <th style="width: 17%; padding: 6px 4px; border: 1px solid #000; text-align: center;">आचार्यः</th>
+                    <th style="width: 83%; padding: 6px 4px; border: 1px solid #000; text-align: center;">पाठाः तथा दायित्वानि</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+    for (let ach in acharyaPasswords) {
+        let classes = (timetableData[ach] || []).filter(c => c.gana !== "इतरकार्यम्");
+        classes.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
+        let dutyStr = settingsData['Duty_' + ach] || "";
+        let duties = dutyStr.split(',').map(d => d.trim()).filter(Boolean);
+
+        let hasItems = classes.length > 0 || duties.length > 0;
+
+        tableHtml += `<tr>
+            <td style="padding: 6px 4px; border: 1px solid #000; vertical-align: top; font-weight: bold; text-align: center; background: #fafafa;">${ach}</td>
+            <td style="padding: 6px 4px; border: 1px solid #000; vertical-align: top;">`;
+
+        if (!hasItems) {
+            tableHtml += `<span style="color: #666; font-style: italic;">अस्मिन् दिने पाठाः न सन्ति (No classes assigned)</span>`;
+        } else {
+            let itemsHtml = `<div style="display: flex; flex-wrap: wrap; gap: 4px;">`;
+
+            classes.forEach(cls => {
+                let log = fetchedLogs.find(l => l.normalizedDate === dateInput && l['आचार्यः (Acharya)'] === ach && l['विषयः (Subject)'] === cls.subject);
+                let timeStr = cls.time ? `${cls.time} ` : '';
+                let subjectStr = `${cls.subject} (${cls.gana})`;
+
+                let statusText, statusClass;
+                if (log) {
+                    let attendance = log['उपस्थिताः (Present)'] || "";
+                    let desc = log['विवरणम् (Lesson Description)'] || "";
+                    if (desc.includes("रद्दु") || desc.includes("तगोंदिल्ल") || desc.includes("Cancelled") || attendance === "0" || attendance.includes("रद्दम्")) {
+                        statusText = "[✗ न जातः]";
+                        statusClass = "style='background-color: #FFEBEE; color: #C62828; border: 1px solid #E53935;'";
+                    } else {
+                        statusText = "[✓ सम्पन्नम्]";
+                        statusClass = "style='background-color: #E8F5E9; color: #1B5E20; border: 1px solid #4CAF50;'";
+                    }
+                } else {
+                    statusText = "[— नास्ति]";
+                    statusClass = "style='background-color: #FFFDE7; color: #B76E00; border: 1px solid #FBC02D;'";
+                }
+
+                itemsHtml += `<span ${statusClass} style="display: inline-block; padding: 3px 6px; font-size: 9.5px; max-width: 100%; box-sizing: border-box; white-space: normal; word-break: break-word;">${timeStr}${subjectStr} ${statusText}</span>`;
+            });
+
+            duties.forEach(duty => {
+                let dutyLog = fetchedLogs.find(l => l.normalizedDate === dateInput && l['आचार्यः (Acharya)'] === ach && l['विषयः (Subject)'] === duty);
+                let statusText = dutyLog ? "[✓ सम्पन्नम्]" : "[— नास्ति]";
+                let statusClass = dutyLog
+                    ? "style='background-color: #E8F5E9; color: #1B5E20; border: 1px solid #4CAF50;'"
+                    : "style='background-color: #FFFDE7; color: #B76E00; border: 1px dashed #FBC02D;'";
+
+                itemsHtml += `<span ${statusClass} style="display: inline-block; padding: 3px 6px; font-size: 9.5px; max-width: 100%; box-sizing: border-box; white-space: normal; word-break: break-word;">${duty} (दायित्वम्) ${statusText}</span>`;
+            });
+
+            itemsHtml += `</div>`;
+            tableHtml += itemsHtml;
+        }
+
+        tableHtml += `</td></tr>`;
+    }
+
+    tableHtml += `
+            </tbody>
+        </table>
+    `;
+
+    reportDiv.innerHTML = tableHtml;
+    document.body.appendChild(reportDiv);
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'pt', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    const margin = 20;
+    const usableWidth = pdfWidth - 2 * margin;
+    const usableHeight = pdfHeight - 2 * margin;
+
+    html2canvas(reportDiv, { scale: 2, useCORS: true, width: 740, windowWidth: 740, backgroundColor: '#ffffff' }).then(canvas => {
+        const imgData = canvas.toDataURL('image/jpeg', 1.0);
+        let imgHeight = (canvas.height * usableWidth) / canvas.width;
+        let heightLeft = imgHeight;
+        let position = margin;
+
+        pdf.addImage(imgData, 'JPEG', margin, position, usableWidth, imgHeight);
+        heightLeft -= usableHeight;
+
+        while (heightLeft > 0) {
+            position = margin - (imgHeight - heightLeft);
+            pdf.addPage();
+            pdf.addImage(imgData, 'JPEG', margin, position, usableWidth, imgHeight);
+            heightLeft -= usableHeight;
+        }
+
+        pdf.save(`Pathollekh_Board_${dateInput}.pdf`);
+        document.body.removeChild(reportDiv);
+        btn.innerText = originalText;
+        btn.disabled = false;
+    }).catch(err => {
+        alert("Error generating PDF. Please try again.");
+        document.body.removeChild(reportDiv);
+        btn.innerText = originalText;
+        btn.disabled = false;
+    });
+};

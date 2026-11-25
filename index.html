@@ -61,6 +61,7 @@
             <div style="text-align: center; margin: 20px 0;">
                 <label for="boardDate" style="font-weight: bold; font-size: 1.1rem; color: #333;">📅 दिनाङ्कं चिनोतु (Go to Date): </label>
                 <input type="date" id="boardDate" class="form-control" style="width: auto; display: inline-block; padding: 10px; font-size: 1rem; border: 2px solid #4CAF50; border-radius: 5px;" onchange="generatePradarshiniBoard()">
+                <button id="btnDownloadBoardPDF" class="btn-primary" style="background: #333; margin: 0 0 0 12px; padding: 8px 14px; font-size: 0.95rem;" onclick="downloadPradarshiniPDF()">📥 PDF डाउनलोड्</button>
             </div>
 
             <div id="pradarshiniBoardContainer" style="overflow-x: auto;">
