@@ -314,6 +314,16 @@
     </div>
 </div>
 
+<!-- Pending Acharyas Startup Popup Modal -->
+<div id="pendingAcharyasModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 9999;">
+    <div style="max-width: 520px; width: 94%; max-height: 92vh; overflow-y: auto; border-radius: 10px; padding: 12px 14px; position: relative; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,0.3);">
+        <button style="position: absolute; top: 6px; right: 10px; background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #666; line-height: 1;" onclick="document.getElementById('pendingAcharyasModal').style.display='none'">&times;</button>
+        <h2 style="color: #1B5E20; text-align: center; margin: 0 0 2px 0; font-family: 'Yatra One', cursive; font-size: 1.1rem;">📢 अद्यतन-पाठोल्लेखः अवशिष्टः</h2>
+        <p style="color: #555; text-align: center; margin: 0 0 10px 0; font-weight: bold; font-size: 0.8rem;">अद्य पाठोल्लेखं कर्तुम् अवशिष्टाः आचार्याः</p>
+        <div id="pendingAcharyasList"></div>
+    </div>
+</div>
+
 <script src="data.js"></script>
 <script src="script.js"></script>
 </body>

@@ -1,12 +1,13 @@
 window.matchStudentNames = function(dbName, uiName) {
     if(!dbName || !uiName) return false;
-    // ಅತ್ಯಂತ ಕಠಿಣವಾದ ಮ್ಯಾಚಿಂಗ್ - ಎಲ್ಲಾ ಸ್ಪೇಸ್, ವಿಸರ್ಗ, ಕೋಲನ್ ಮತ್ತು ಅಗೋಚರ ಅಕ್ಷರಗಳನ್ನು ತೆಗೆದುಹಾಕುತ್ತದೆ
+    // अत्यन्त काठिन्यवत् म्यचिङ्ग - सर्वान् स्पेस, विसर्ग, कोलन एवम् अगोचरान् अक्षरान् तुदति
     let cleanDb = String(dbName).split('(')[0].replace(/[\s:ः\u200B-\u200D\uFEFF]/g, '').trim();
     let cleanUi = String(uiName).split('(')[0].replace(/[\s:ः\u200B-\u200D\uFEFF]/g, '').trim();
     return cleanDb === cleanUi && cleanDb !== "";
 };
 
 let currentLoggedIn = ""; let isAdmin = false; let allSettingsArray = [];
+let hasShownPendingPopup = false;
 // Unified Data Variables
 let currentReportDataset = []; let currentReportColumns = []; let currentReportTitleStr = ""; let currentActiveFiltersArr = [];
 let charitryaData = [];
@@ -86,6 +87,8 @@ function fetchDataFromGoogleSheets() {
         displayActiveNotifications();
         checkAndShowAvalokanamBanner();
         
+        checkAndShowPendingAcharyasPopup();
+        
         if(currentLoggedIn && document.getElementById('entryFormSection').style.display === 'block') { 
             populateClassDropdown(currentLoggedIn, document.getElementById('dateInput').value); 
             renderAcharyaMessages(); 
@@ -110,6 +113,54 @@ function displayActiveNotifications() {
     let activeNotifs = fetchedNotifications.filter(n => { if (!n['StartDate'] || !n['EndDate']) return false; let sd = normalizeSheetDate(n['StartDate']); let ed = normalizeSheetDate(n['EndDate']); if (todayStr >= sd && todayStr <= ed) { try { if (n['StartTime'] && n['EndTime'] && String(n['StartTime']).includes(':') && String(n['EndTime']).includes(':')) { let stStr = String(n['StartTime']); let etStr = String(n['EndTime']); let st = stStr.includes('T') ? stStr.split('T')[1].slice(0,5) : stStr.slice(0,5); let et = etStr.includes('T') ? etStr.split('T')[1].slice(0,5) : etStr.slice(0,5); if (todayStr === sd && currentTime < st) return false; if (todayStr === ed && currentTime > et) return false; } } catch(e) {} return true; } return false; });
     const banner = document.getElementById('notificationBanner'); const marquee = document.getElementById('notificationText'); if(!banner || !marquee) return;
     if (activeNotifs.length > 0) { marquee.innerHTML = activeNotifs.map(n => `<span class="notif-item"><span class="notif-author">📢 ${n['Acharya']} :</span> ${n['Message']}</span>`).join(" &nbsp; | &nbsp; "); banner.style.display = "block"; } else { banner.style.display = "none"; }
+}
+
+function checkAndShowPendingAcharyasPopup() {
+    if (hasShownPendingPopup) return;
+    
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+    
+    const isHoliday = fetchedLogs.some(l => l.normalizedDate === todayStr && l['विषयः (Subject)'] === "अनध्यायः") || 
+                      holidaysData.some(h => h.normalizedDate === todayStr);
+    if (isHoliday) return;
+    
+    const pendingList = [];
+    
+    for (let ach in acharyaPasswords) {
+        const classes = (timetableData[ach] || []).filter(c => c.gana !== "इतरकार्यम्" && c.gana !== "दायित्वम्");
+        if (classes.length === 0) continue;
+        
+        let completedCount = 0;
+        classes.forEach(cls => {
+            const key = makeKey(ach, cls.gana, cls.subject);
+            const log = fetchedLogs.find(l => l.normalizedDate === todayStr && makeKey(l['आचार्यः (Acharya)'], l['गणः (Class/Gana)'], l['विषयः (Subject)']) === key);
+            if (log) completedCount++;
+        });
+        
+        const pendingCount = classes.length - completedCount;
+        if (pendingCount > 0) {
+            pendingList.push({ name: ach, pending: pendingCount, total: classes.length });
+        }
+    }
+    
+    if (pendingList.length > 0) {
+        const container = document.getElementById('pendingAcharyasList');
+        if (!container) return;
+        
+        let html = '<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">';
+        pendingList.forEach(item => {
+            html += `<div style="padding: 6px 8px; border-radius: 6px; background: #FFFDE7; border: 1px solid #FBC02D; display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                <span style="font-size: 0.82rem; font-weight: bold; color: #B76E00; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.name}</span>
+                <span style="font-size: 0.75rem; font-weight: bold; color: #C62828; background: #FFEBEE; padding: 2px 6px; border-radius: 10px; white-space: nowrap;">${item.pending}/${item.total}</span>
+            </div>`;
+        });
+        html += '</div>';
+        
+        container.innerHTML = html;
+        document.getElementById('pendingAcharyasModal').style.display = 'flex';
+        hasShownPendingPopup = true;
+    }
 }
 
 // ----------------------------------------------------
