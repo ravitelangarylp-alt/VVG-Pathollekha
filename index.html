@@ -6,7 +6,7 @@
     <title>पाठोल्लेखः - वेदविज्ञानगुरुकुलम्</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Laila:wght@400;600;700&family=Yatra+One&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Laila:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Tiro+Devanagari+Sanskrit:ital@0;1&family=Yatra+One&display=swap" rel="stylesheet">
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -17,249 +17,965 @@
 </head>
 <body>
 
-<header onclick="showSection('dashboard')" title="मुख्यपृष्ठम् प्रति गच्छतु (Go to Home)">
-    <h1>पाठोल्लेखः</h1>
-    <div style="font-size: 1.2rem; margin-top: 5px; font-weight: 600; font-family: 'Laila', sans-serif; opacity: 0.9;">वेदविज्ञानगुरुकुलम्</div>
-    <div id="headerTodayDate" style="font-size: 0.95rem; margin-top: 8px; font-weight: 700; color: #E8F5E9; background: rgba(0,0,0,0.1); display: inline-block; padding: 4px 15px; border-radius: 20px; font-family: 'Laila', sans-serif;">अद्यतन-दिनाङ्कः: ...</div>
-</header>
-
-<div id="notificationBanner" class="notification-marquee" style="display:none;"><marquee behavior="scroll" direction="left" id="notificationText"></marquee></div>
-
-<div class="container">
-    <div class="reminder-banner" id="reminderBanner"><div class="reminder-text">⏰ किं भवान् पाठोल्लेखं विस्मरति? ಪ್ರತಿದಿನ ರಾತ್ರಿ 8:00 ಗಂಟೆಗೆ ನೆನಪಿಸಲು ಅಲಾರಂ ಸೆಟ್ ಮಾಡಿಕೊಳ್ಳಿ!</div><button class="btn-primary" style="margin:0; background:#FF9800; padding:10px 20px; font-size:1rem;" onclick="setupDailyReminder()">🔔 प्रतिदिन-स्मरणम्</button></div>
-    
-    <!-- ಮುಖ್ಯ ಮೆನು ಬಟನ್‌ಗಳು -->
-    <div id="mainTabs" class="tab-buttons">
-        <button id="btn-dashboard" class="btn-tab active" onclick="showSection('dashboard')">📝 अद्यतन-पाठोल्लेखः (Dashboard)</button>
-        <button id="btn-pradarshini" class="btn-tab" onclick="showSection('pradarshini')">📊 पाठोल्लेख-प्रदर्शिनी (Board)</button>
-        <button id="btn-satra" class="btn-tab" onclick="showSection('satraView')">📑 सत्रावलोकनम्</button>
-        <button id="btn-pareekshe" class="btn-tab" onclick="showSection('pareeksheView')">📜 वेद-परीक्षा</button>
-        <button id="btn-reportcards" class="btn-tab" onclick="showSection('reportCardsView')">📄 अवलोकन-पत्राणि</button>
-    </div>
-
-    <!-- 1. DASHBOARD VIEW (ಅದ್ಯತನ ಪಾಠೋಲ್ಲೇಖ ಮತ್ತು ಲಾಗಿನ್) -->
-    <div id="dashboard" class="view-section active">
-        <h2 class="section-title">अद्यतन-प्रविष्टाः पाठाः (Today's Logs)</h2>
-        <div class="data-card" id="todayDataContainer"><div class="loading-spinner">दत्तांशः आगच्छन् अस्ति...</div></div>
-        
-        <!-- ಪಾಠೋಲ್ಲೇಖ ಎಂಟ್ರಿ ಮಾಡಲು ಬಟನ್ -->
-        <div style="text-align: center; margin-top: 30px;">
-            <button class="btn-primary" onclick="openLoginModal()" style="background: var(--accent-orange); font-size: 1.3rem; padding: 15px 30px;">अद्यतन-पाठोल्लेखं कुरु 📝</button>
+<!-- ============================================================
+     LOGIN GATEWAY OVERLAY
+     ============================================================ -->
+<div id="loginGateway" class="login-gateway" style="display: none;">
+    <div class="login-gateway-backdrop"></div>
+    <div class="login-card">
+        <div class="login-header">
+            <div class="login-logo">
+                <img src="logo.png" alt="वेदविज्ञानगुरुकुलम्" class="gurukulam-logo">
+            </div>
+            <h1 class="gurukulam-title-sanskrit">वेदविज्ञानगुरुकुलम्</h1>
+            <p class="gurukulam-title-sub">शैक्षणिक-पोर्टल्</p>
         </div>
         
-        <!-- ಅಡ್ಮಿನ್ ಲಾಗಿನ್ -->
-        <div style="text-align: center; margin-top: 30px;">
-            <a class="admin-link" onclick="openAdminModal()" style="cursor:pointer; color:#D35400; font-weight:bold; text-decoration:underline;">प्रबन्धक-प्रवेशः (Admin Login)</a>
+        <div class="login-tabs" role="tablist">
+            <button role="tab" class="login-tab active" data-tab="login" aria-selected="true">प्रवेशः (Login)</button>
+            <button role="tab" class="login-tab" data-tab="create" aria-selected="false">नूतन-प्रोफैल् निर्माणम् (Create Profile)</button>
         </div>
-    </div>
-
-    <!-- 2. PRADARSHINI BOARD VIEW (ಪಾಠೋಲ್ಲೇಖ ಪ್ರದರ್ಶಿನಿ) -->
-    <div id="pradarshini" class="view-section" style="display: none;">
-        <div style="background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-            <h2 style="color: #1B5E20; text-align: center; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">📊 पाठोल्लेख-प्रदर्शिनी</h2>
-            
-            <div style="text-align: center; margin: 20px 0;">
-                <label for="boardDate" style="font-weight: bold; font-size: 1.1rem; color: #333;">📅 दिनाङ्कं चिनोतु (Go to Date): </label>
-                <input type="date" id="boardDate" class="form-control" style="width: auto; display: inline-block; padding: 10px; font-size: 1rem; border: 2px solid #4CAF50; border-radius: 5px;" onchange="generatePradarshiniBoard()">
-                <button id="btnDownloadBoardPDF" class="btn-primary" style="background: #333; margin: 0 0 0 12px; padding: 8px 14px; font-size: 0.95rem;" onclick="downloadPradarshiniPDF()">📥 PDF डाउनलोड्</button>
-            </div>
-
-            <div id="pradarshiniBoardContainer" style="overflow-x: auto;">
-                <!-- ಇಲ್ಲಿ ಜಾವಾಸ್ಕ್ರಿಪ್ಟ್ ಮೂಲಕ ಆಚಾರ್ಯರ ದೊಡ್ಡ ಬೋರ್ಡ್ ತಾನಾಗಿಯೇ ಸೃಷ್ಟಿಯಾಗುತ್ತದೆ -->
-            </div>
-        </div>
-    </div>
-
-    <div id="satraView" class="view-section" style="display: none;">
-        <div style="background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-            <h2 style="color: #1B5E20; text-align: center; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">📑 सत्रावलोकनम् (Semester Evaluation)</h2>
-            
-            <div id="satraAcharyaView" style="display:none; margin-top:20px;">
-                <h3 style="color:#D35400;">गणाचार्य-वैयक्तिक-अवलोकनम्</h3>
-                <p style="color:#555; font-weight:bold;">Select your Gana to evaluate students' character (16 points):</p>
-                <select id="satraGanaSelect" class="form-control" onchange="renderGanacharyaStudents()"></select>
-                <div id="ganacharyaStudentsContainer" style="margin-top:20px;"></div>
-            </div>
-            
-            <div id="satraAdminView" style="display:none; margin-top:20px;">
-                <h3 style="color:#1565C0;">प्रशासकः - छात्र-अहवालः (Admin Report Cards)</h3>
-                <p style="color:#555; font-weight:bold;">Select a Gana to download 2-Page PDF Report Cards:</p>
-                <select id="satraAdminGanaSelect" class="form-control" onchange="renderAdminSatraStudents()">
-                    <option value="">-- गणं चिनोतु (Select Gana) --</option>
-                    <option value="तपः">तपः</option><option value="तेजः">तेजः</option><option value="ओजः">ओजः</option><option value="वर्चः">वर्चः</option><option value="प्रेयः">प्रेयः</option><option value="श्रेयः">श्रेयः</option><option value="भ्राजः">भ्राजः</option><option value="यशः">यशः</option>
-                </select>
-                <div id="adminSatraStudentsContainer" style="margin-top:20px;"></div>
-            </div>
-        </div>
-    </div>
-
-    <div id="pareeksheView" class="view-section" style="display: none;">
-        <div style="background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
-            <h2 style="color: #1B5E20; text-align: center; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">📜 वेद-परीक्षा (Veda Exam)</h2>
-            
-<div id="pareeksheAcharyaView" style="display:none; margin-top:20px;">
-    <h3 style="color:#D35400;">परीक्षक-विभागः (Examiner View)</h3>
-    <label style="font-weight:bold; color:#2E7D32;">वेदपाठं चिनोतु (Select Vedapatha):</label>
-    <select id="pareeksheGanaSelect" class="form-control" onchange="renderPareeksheStudents()"></select>
-    <div id="pareeksheStudentsContainer" style="margin-top:20px;"></div>
-</div>
-            
-            <div id="pareeksheAdminView" style="display:none; margin-top:20px;">
-                <h3 style="color:#1565C0;">प्रशासकः - परीक्षा-अहवालः (Admin Report)</h3>
-                <p style="color:#555; font-weight:bold;">Select a Vedapatha to view and download Exam PDFs:</p>
-                <select id="pareeksheAdminGanaSelect" class="form-control" onchange="renderAdminPareekshe()">
-                    <option value="">-- वेदपाठं चिनोतु (Select Vedapatha) --</option>
-                </select>
-                <div id="adminPareeksheContainer" style="margin-top:20px;"></div>
-            </div>
-        </div>
-    </div>
-
-    <div id="reportCardsView" class="view-section" style="display: none; padding: 20px;">
-        <h2 style="color: #1B5E20; text-align: center;">विद्यार्थिनाम् अवलोकन-पत्राणि (Report Cards)</h2>
-        <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 800px; margin: 0 auto;">
-            <label style="font-weight: bold; color: #333;">गणं चिनोतु (Select Gana):</label>
-            <select id="reportCardsGanaSelect" class="form-control" onchange="renderReportCardsList()">
-                <option value="">-- गणं चिनोतु --</option>
-                <option value="तपः">तपः</option>
-                <option value="तेजः">तेजः</option>
-                <option value="ओजः">ओजः</option>
-                <option value="वर्चः">वर्चः</option>
-                <option value="प्रेयः">प्रेयः</option>
-                <option value="श्रेयः">श्रेयः</option>
-                <option value="भ्राजः">भ्राजः</option>
-                <option value="यशः">यशः</option>
-            </select>
-            <div id="reportCardsListContainer" style="margin-top: 20px;"></div>
-        </div>
-    </div>
-
-    <!-- 3. DATA ENTRY FORM VIEW (ಪಾಠೋಲ್ಲೇಖ ಫಾರ್ಮ್) -->
-    <div id="entryFormSection" class="view-section" style="display:none;">
-        <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--accent-orange); font-size: 1.6rem;"></span></h2>
         
-        <div id="acharyaAvalokanamContainer" style="display:none; margin-bottom:20px; text-align:center; background:#F3E5F5; padding:15px; border-radius:8px; border:1px solid #CE93D8;">
-            <h4 style="color:#6A1B9A; margin-top:0;">सत्रावलोकनम् (Periodical Evaluation)</h4>
-            <p style="font-size:0.9rem; color:#4A235A;">प्रशासकेन अवलोकनं सक्रियकृतम् अस्ति। कृपया छात्र-मूल्याङ्कनं पूरयन्तु।</p>
-            <button class="btn-primary" style="background:#8E44AD; margin:0;" onclick="openAvalokanamModal()">📝 अवलोकनं पूरयतु (Fill Evaluation)</button>
-        </div>
-
-        <div id="acharyaMessageContainer"></div> 
-        <div id="avalokanamAlertBanner" style="display:none; background: linear-gradient(135deg, #E3F2FD, #BBDEFB); border: 1px solid #90CAF9; border-radius: 8px; padding: 15px; margin-bottom: 20px; text-align:center; box-shadow: 0 4px 8px rgba(0,0,0,0.05);"><h4 style="color: #1565C0; margin:0 0 10px 0; font-size:1.2rem; font-family:'Yatra One', cursive;">📝 <span id="activePakshaName"></span>पाक्षिक-अवलोकनम्</h4><p style="margin:0 0 15px 0; color:#0D47A1; font-weight:bold;">ದಯವಿಟ್ಟು ನಿಮ್ಮ ಈ ಪಕ್ಷದ ಮೌಲ್ಯಮಾಪನವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ (Please complete the evaluation).</p><button class="btn-primary" style="margin:0; background:#1565C0; padding:8px 20px; font-size:1rem;" onclick="openAvalokanamModal()">अवलोकनं पूरयतु (Fill Evaluation)</button></div>
-        <div id="holidayBannerForm" style="display:none;" class="holiday-banner"></div>
-
-        <div class="form-card" id="mainFormCard">
-            
-            <!-- TABS FOR CLASSES vs DUTIES -->
-            <div class="report-nav-tabs" style="justify-content:center; margin-bottom:20px; border-bottom:2px solid #C8E6C9;">
-                <button class="rep-tab active" id="tabEntryClasses" onclick="switchEntryTab('classes')">📚 पाठाः (Classes)</button>
-                <button class="rep-tab" id="tabEntryDuties" onclick="switchEntryTab('duties')">🛡️ दायित्वानि (Duties)</button>
-            </div>
-
-            <!-- CLASSES SECTION -->
-            <div id="entryClassesDiv">
-                <div class="form-group"><label>दिनाङ्कः (Date)</label><input type="date" id="dateInput" class="form-control" readonly></div>
-                <div class="form-group"><label>कक्षा (Class / Gana)</label><select id="classSelect" class="form-control" onchange="handleClassSelection()"></select><div id="submissionStatus" style="font-size:1rem; margin-top:10px; font-weight:bold; background:#FAFAFA; padding:8px; border-radius:5px; border:1px dashed #A5D6A7; text-align:center;"></div></div>
-                <div class="form-group" id="leaveGroup" style="display:none; background:#FFF3E0; padding:15px; border-radius:8px; border:1px solid #FFCC80; margin-bottom:20px;">
-                    <label style="display:flex; align-items:center; gap:8px; color:#D32F2F; font-weight:bold; cursor:pointer; margin:0; font-size:1.05rem;"><input type="checkbox" id="leaveCheckbox" style="width:18px; height:18px; accent-color:#D32F2F;" onchange="toggleLeaveMode()">🚫 अद्य एतां कक्षां न पाठयामि / अपाठयम्  (Not taking this class)</label>
-                    <div id="applyAllDiv" style="display:none; margin-top:12px; padding-top:12px; border-top:1px dashed #FFB74D;"><label style="display:flex; align-items:center; gap:8px; color:#E65100; font-weight:bold; cursor:pointer; margin:0; font-size:0.95rem;"><input type="checkbox" id="applyAllCheckbox" style="width:16px; height:16px; accent-color:#E65100;">सर्वाभ्यः कक्षाभ्यः इदमेव कारणम् (Apply to ALL my pending classes today)</label></div>
-                </div>
-                <div class="form-group"><label id="descLabel">पाठस्य विवरणम् (Lesson Description)</label><textarea id="descriptionInput" class="form-control" rows="5"></textarea></div>
-                <div class="form-group" id="attendanceSection" style="display:none;"><label>उपस्थिताः छात्राः (Attendance) - <span style="font-size:0.9rem; color:#D35400;">*ಬಂದವರ ಹೆಸರಿಗೆ ಟಿಕ್ ಮಾಡಿ</span></label><div class="attendance-container" id="attendanceContainer"></div></div>
-                <button id="submitBtn" class="btn-primary" style="width: 100%; margin-top: 10px;" onclick="submitLesson()">समर्पयतु (Submit Class)</button>
-            </div>
-
-            <!-- DUTIES SECTION -->
-            <div id="entryDutiesDiv" style="display:none;">
-                <h4 style="color:#1B5E20; margin-top:0; border-bottom:1px solid #C8E6C9; padding-bottom:10px;">अद्यतनीय-दायित्वानि (Today's Special Duties)</h4>
-                <div id="dutiesListContainer"></div>
-                <button id="submitDutiesBtn" class="btn-primary" style="width: 100%; margin-top: 15px; background:#1565C0;" onclick="submitDuties()">समर्पयतु (Submit Duties)</button>
-            </div>
-            
-            <hr style="border:0; border-top:1px solid #E0E0E0; margin:25px 0;">
-            <button class="btn-primary btn-outline" style="width: 100%; margin: 0 0 10px 0;" onclick="showSection('dashboard')">निर्गच्छतु (Back)</button>
-            <button class="btn-primary" style="background:#E53935; width: 100%; margin: 0;" onclick="logout()">पूर्ण-निर्गच्छतु (Logout)</button>
-        </div>
-    </div>
-
-    <!-- 4. ADMIN PANEL (ADVANCED REPORTS & CMS) -->
-    <div id="adminPanelView" class="view-section" style="display:none;">
-        <h2 class="section-title">दत्तांश-निर्वहणम् (Advanced Reports & CMS)</h2>
-        <div class="form-card" style="max-width: 1100px; padding: 20px;">
-            <div class="report-nav-tabs">
-                <button class="rep-tab active" onclick="switchReportCategory('lesson', this)">📚 Lesson Reports</button>
-                <button class="rep-tab" onclick="switchReportCategory('attendance', this)">👤 Attendance</button>
-                <button class="rep-tab" onclick="switchReportCategory('cms', this)">⚙️ System Settings</button>
-                <button class="rep-tab" onclick="switchReportCategory('ai_chat', this)">🤖 Ask AI</button>
-                <button class="rep-tab" style="color:#D35400; font-weight:bold;" onclick="openAdminLogEntry()">✍️ Add Missing Log</button>
-            </div>
-            
-            <!-- AI CHAT SECTION -->
-            <div id="aiChatSection" style="display:none;">
-                <div style="background: linear-gradient(135deg, #F3E5F5, #E1BEE7); border: 1px solid #CE93D8; border-radius: 12px; padding: 25px;">
-                    <h3 style="margin-top:0; color:#4A148C; font-family:'Yatra One', cursive; font-size:1.5rem;">🤖 AI Data Analyst (Gemini)</h3>
-                    <p style="color:#6A1B9A; font-size:1rem; margin-bottom:20px; font-weight:600;">गुरुकुलस्य दत्तांशस्य विषये किमपि प्रच्छतु (Ask any complex question about your Gurukulam data in Kannada or English).</p>
-                    <div id="aiChatHistory" style="background:white; border-radius:10px; padding:20px; height:350px; overflow-y:auto; margin-bottom:20px; border:2px solid #E1BEE7; display:flex; flex-direction:column; gap:15px;">
-                        <div class="ai-msg">🙏 नमस्कारः! भवान् किं ज्ञातुम् इच्छति?<br>ನಾನು ನಿಮ್ಮ AI ಡೇಟಾ ಅನಲಿಸ್ಟ್. ಗುರುಕುಲದ ಯಾವುದೇ ಡೇಟಾವನ್ನು ಕೇಳಿ!</div>
+        <!-- LOGIN FORM -->
+        <div id="loginTab" class="login-tab-panel" role="tabpanel">
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label class="form-label">भूमिका (Role)</label>
+                    <div class="role-pills" role="radiogroup" aria-label="Select role">
+                        <label class="role-pill" data-role="acharya">
+                            <input type="radio" name="role" value="acharya" checked aria-label="Acharya">
+                            <span>आचार्यः (Acharya)</span>
+                        </label>
+                        <label class="role-pill" data-role="admin">
+                            <input type="radio" name="role" value="admin" aria-label="Admin">
+                            <span>प्राचार्यः (Admin)</span>
+                        </label>
+                        <label class="role-pill" data-role="parent">
+                            <input type="radio" name="role" value="parent" aria-label="Parent">
+                            <span>पालकः (Parent)</span>
+                        </label>
                     </div>
-                    <div style="display:flex; gap:10px;"><input type="text" id="aiPromptInput" class="form-control" placeholder="ಉದಾ: ಶ್ರಾವಣ ಶುಕ್ಲ ಪಕ್ಷದಲ್ಲಿ ಯಾರೆಲ್ಲಾ ಗೈರಾಗಿದ್ದರು?..." style="border:2px solid #CE93D8;" onkeypress="if(event.key === 'Enter') askGeminiAI()"><button class="btn-primary" style="margin:0; background:#8E24AA; padding:12px 25px; font-size:1.1rem;" id="aiSendBtn" onclick="askGeminiAI()">Ask 🚀</button></div>
-                </div>
-            </div>
-
-            <!-- CMS SECTION -->
-            <div id="cmsSection" style="display:none;">
-                <div class="report-sub-tabs" style="background:#E3F2FD; border-color:#90CAF9;"><label><input type="radio" name="cmsType" value="cms_student" checked onchange="handleCMSChange()"> 🎓 Students</label><label><input type="radio" name="cmsType" value="cms_acharya" onchange="handleCMSChange()"> 👨‍🏫 Acharyas</label><label><input type="radio" name="cmsType" value="cms_timetable" onchange="handleCMSChange()"> 🗓️ Timetable</label><label><input type="radio" name="cmsType" value="cms_holiday" onchange="handleCMSChange()"> 🏖️ Holidays</label><label><input type="radio" name="cmsType" value="cms_message" onchange="handleCMSChange()"> ✉️ Messages</label><label><input type="radio" name="cmsType" value="cms_avalokanam" onchange="handleCMSChange()"> 📊 Avalokanam</label><label><input type="radio" name="cmsType" value="cms_duties" onchange="handleCMSChange()"> 🛡️ Duties</label></div>
-                
-                <div id="cms_duties_form" class="cms-section">
-                    <h4 style="margin-top:0; color:#1565C0;">🛡️ Assign Extra Responsibilities</h4>
-                    <p style="color:#555; font-size:0.9rem; margin-bottom:15px;">Assign special duties (e.g. ಗೋಶಾಲೆ, ಭೋಜನ) to Acharyas. They can log their observations daily.</p>
-                    <div class="cms-grid"><select id="cmsDutyAch" class="form-control" onchange="loadCMSDuties()"></select></div>
-                    <textarea id="cmsDutyText" class="form-control" rows="3" placeholder="Comma separated duties (e.g. गौशाला, भोजन-व्यवस्था)" style="margin-bottom:15px;"></textarea>
-                    <button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="saveCMSDuties()">Save Duties</button>
                 </div>
                 
-                <div id="cms_avalokanam_form" class="cms-section"><h4 style="margin-top:0; color:#1565C0;">📊 Pakshika Avalokanam Control</h4><div class="cms-grid"><input type="text" id="cmsPakshaName" class="form-control" placeholder="Paksha Name (e.g. श्रावण-शुक्ल-पक्षः)"></div><div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap:wrap;"><button class="btn-primary" style="background:#2E7D32; margin:0;" onclick="setAvalokanamStatus('ON')">▶️ Start Evaluation (ON)</button><button class="btn-primary" style="background:#D32F2F; margin:0;" onclick="setAvalokanamStatus('OFF')">⏹️ Close Evaluation (OFF)</button></div><div style="margin-top:15px; padding:10px; background:#FAFAFA; border:1px solid #E0E0E0; border-radius:5px;"><span style="font-weight:bold; color:#333;">Current Status: </span><span id="cmsAvalokanamStatusText" style="color:#E65100; font-weight:bold;">OFF</span></div></div>
-                <div id="cms_student_form" class="cms-section active"><h4 style="margin-top:0; color:#1565C0;">➕ Add New Student</h4><div class="cms-grid"><input type="text" id="cmsStuName" class="form-control" placeholder="Student Name (संस्कृतम्)"><select id="cmsStuVibhaga" class="form-control"><option value="सामान्य">सामान्य</option><option value="वेदान्त">वेदान्त</option><option value="व्याकरण">व्याकरण</option></select><input type="text" id="cmsStuGana" class="form-control" placeholder="Gana (e.g. तपः)"><input type="text" id="cmsStuVeda" class="form-control" placeholder="Vedapatha (e.g. कपिलः)"></div><button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="submitCMS('addStudent')">Save Student</button></div>
-                <div id="cms_acharya_form" class="cms-section"><h4 style="margin-top:0; color:#1565C0;">➕ Add New Acharya</h4><div class="cms-grid"><input type="text" id="cmsAchName" class="form-control" placeholder="Acharya Name"><input type="text" id="cmsAchPass" class="form-control" placeholder="Password / PIN"><input type="text" id="cmsAchVeda" class="form-control" placeholder="Veda Mapping (or leave blank)"></div><button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="submitCMS('addAcharya')">Save Acharya</button></div>
-                <div id="cms_timetable_form" class="cms-section"><h4 style="margin-top:0; color:#1565C0;">➕ Add Timetable Entry</h4><div class="cms-grid"><select id="cmsTimeAch" class="form-control"></select><input type="text" id="cmsTimeGana" class="form-control" placeholder="Gana (e.g. श्रेयः + भ्राजः)"><input type="text" id="cmsTimeSlot" class="form-control" placeholder="Time (e.g. 08:30–09:25)"><input type="text" id="cmsTimeSubj" class="form-control" placeholder="Subject"><select id="cmsTimeVib" class="form-control"><option value="सामान्य">सामान्य</option><option value="वेदान्त">वेदान्त</option><option value="व्याकरण">व्याकरण</option></select></div><button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="submitCMS('addTimetable')">Save Timetable</button></div>
-                <div id="cms_holiday_form" class="cms-section"><h4 style="margin-top:0; color:#1565C0;">➕ Add Holiday</h4><div class="cms-grid"><input type="date" id="cmsHolDate" class="form-control"><input type="text" id="cmsHolReason" class="form-control" placeholder="Reason (e.g. स्वतन्त्रता-दिनम्)"></div><button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="submitCMS('addHoliday')">Save Holiday</button></div>
-                <div id="cms_message_form" class="cms-section"><h4 style="margin-top:0; color:#1565C0;">✉️ Send Direct Message</h4><div class="cms-grid"><select id="cmsMsgAch" class="form-control"></select><input type="date" id="cmsMsgExpiry" class="form-control" title="Expiry Date"></div><textarea id="cmsMsgText" class="form-control" rows="2" placeholder="Type your message here..." style="margin-bottom:15px;"></textarea><button class="btn-primary" style="padding: 8px 15px; font-size:0.95rem; margin:0;" onclick="submitCMS('addMessage')">Send Message</button></div>
-                <div style="margin-top:20px; text-align:right;"><button class="btn-primary" style="background:#424242; padding: 6px 15px; font-size:0.9rem;" onclick="renderCMSTable()">🔄 View/Refresh Existing Records</button></div>
-            </div>
-            
-            <!-- REPORTS SECTION -->
-            <div id="reportsSection">
-                <div class="report-sub-tabs" id="lessonSubTabs"><label><input type="radio" name="repType" value="acharya_wise" checked onchange="handleReportTypeChange()"> Acharya-wise</label><label><input type="radio" name="repType" value="gana_wise" onchange="handleReportTypeChange()"> Gana-wise</label><label><input type="radio" name="repType" value="dept_all" onchange="handleReportTypeChange()"> Dept-wise</label><label><input type="radio" name="repType" value="advanced_combined" onchange="handleReportTypeChange()"> Combined Log</label><label><input type="radio" name="repType" value="avalokanam_report" onchange="handleReportTypeChange()"> 📝 Avalokanam Report</label></div>
-                <div class="report-sub-tabs" id="attendanceSubTabs" style="display:none;"><label><input type="radio" name="repType" value="student_date_wise" onchange="handleReportTypeChange()"> Student Date-wise</label><label><input type="radio" name="repType" value="student_class_wise" onchange="handleReportTypeChange()"> Student Class-wise</label><label><input type="radio" name="repType" value="student_overall" checked onchange="handleReportTypeChange()"> Student Overall</label></div>
-                <div class="filter-grid" id="advancedFilters"><div class="filter-col"><label>From Date</label><input type="date" id="advFilterFrom" class="form-control"></div><div class="filter-col"><label>To Date</label><input type="date" id="advFilterTo" class="form-control"></div><div class="filter-col"><label>Department</label><select id="advFilterDept" class="form-control" onchange="populateCascadingFilters()"></select></div><div class="filter-col"><label>Gana (गणः)</label><select id="advFilterGana" class="form-control" onchange="populateCascadingFilters()"></select></div><div class="filter-col"><label>Subject (विषयः)</label><select id="advFilterSubject" class="form-control" onchange="populateCascadingFilters()"></select></div><div class="filter-col"><label>Acharya</label><select id="advFilterAcharya" class="form-control" onchange="populateCascadingFilters()"></select></div><div class="filter-col"><label>Student</label><select id="advFilterStudent" class="form-control"></select></div></div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; flex-wrap: wrap; gap: 15px;"><div id="activeFilterChips" class="active-chips"></div><div style="display: flex; gap: 10px;"><button class="btn-primary btn-outline" style="margin:0; padding: 8px 15px; font-size:1rem;" onclick="resetAdvancedFilters()">Reset Filters ↺</button><button class="btn-primary" style="margin:0; padding: 8px 25px; font-size:1rem;" onclick="generateAdvancedReport()">Apply Filters ⚡</button></div></div>
-            </div>
-            
-            <hr style="border: 0; height: 1px; background: #E0E0E0; margin: 25px 0;">
-            <div id="reportSummaryContainer" class="summary-cards-grid" style="display:none;"></div>
-            <div id="reportSnapshotArea" style="overflow-x: auto; display:none; margin-top:20px; background: white; padding: 25px; border-radius: 10px; border: 1px solid #E0E0E0;"><div style="display:flex; justify-content: space-between; align-items: center; margin-bottom:15px; flex-wrap:wrap; gap:10px;"><h2 class="report-header" id="reportHeaderTitle" style="margin:0; border:none; text-align:left;">Preview</h2><div id="downloadControlsDiv" style="display:flex; align-items:center; gap:10px; background: #F5F5F5; padding: 5px 10px; border-radius: 8px; border: 1px solid #CCC;"><label style="font-weight:bold; color:#333; margin:0; font-size:0.9rem;">Download ▼</label><select id="exportFormatSelect" class="form-control" style="width: auto; padding: 5px; margin:0; border-color:#999; font-size:0.9rem;"><option value="pdf">As PDF</option><option value="excel">As Excel (.xlsx)</option><option value="png">As PNG</option></select><button class="btn-primary" style="background:#1565C0; margin:0; padding: 6px 12px; font-size:0.9rem;" onclick="executeDownload()">Download 📥</button></div></div><div id="deleteControlHeader" style="display:none; text-align:right; font-size:0.8rem; color:#D32F2F; margin-bottom:5px;">Delete actions are permanent</div><table class="report-table" id="reportTableBody"></table></div>
-
-            <hr style="border: 0; height: 1px; background: #C8E6C9; margin: 30px 0;">
-            <div style="text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;"><button class="btn-primary" style="background:#8E24AA;" onclick="document.getElementById('addNotifModal').style.display='flex'">सूचनाः पश्यतु (Public Notifications) 📢</button><button class="btn-primary" style="background:#424242;" onclick="showSection('dashboard')">मुख्यपृष्ठम् (Home) 🏠</button><button class="btn-primary" style="background:#E53935;" onclick="logout()">पूर्ण-निर्गच्छतु (Logout)</button></div>
+                <!-- Acharya/Admin Login Fields -->
+                <div id="acharyaAdminLoginFields">
+                    <div class="form-group" id="usernameGroup">
+                        <label class="form-label" for="loginUsername">नाम / प्रयोक्तानाम (Name / Username)</label>
+                        <input type="text" id="loginUsername" class="form-control" placeholder="Username (e.g., ravi, admin)" required autocomplete="username">
+                    </div>
+                    
+                    <div class="form-group" id="pinGroup">
+                        <label class="form-label" for="loginPin">पिन / कूटशब्द (PIN / Password)</label>
+                        <input type="password" id="loginPin" class="form-control" placeholder="Phone Number / Password" required autocomplete="current-password">
+                    </div>
+                    
+                    <button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Login)</button>
+                </div>
+                
+                <!-- Parent Portal Coming Soon -->
+                <div id="parentComingSoon" class="coming-soon-card" style="display: none; text-align: center; padding: 40px 20px;">
+                    <div class="coming-soon-icon" style="font-size: 4rem; margin-bottom: 20px;">🙏</div>
+                    <h2 class="coming-soon-title-sanskrit" style="font-size: 1.8rem; margin: 0 0 12px 0;">शीघ्रमेव आगमिष्यति</h2>
+                    <p class="coming-soon-title" style="margin: 0 0 16px 0; font-size: 1rem;">Parent Portal Coming Soon</p>
+                    <p class="coming-soon-desc" style="font-size: 0.95rem; max-width: 350px; margin: 0 auto;">पालकानां कृते छात्र-प्रगति-दर्शनम् शीघ्रमेव आरप्स्यते।</p>
+                </div>
+            </form>
+        </div>
+        
+        <!-- CREATE PROFILE FORM -->
+        <div id="createTab" class="login-tab-panel" role="tabpanel" hidden>
+            <form id="createProfileForm" class="login-form">
+                <div class="form-group">
+                    <label class="form-label" for="createName">पूर्ण नाम (Full Name)</label>
+                    <input type="text" id="createName" class="form-control" placeholder="नाम लिखें" required autocomplete="name">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">भूमिका (Role)</label>
+                    <div class="role-pills" role="radiogroup" aria-label="Select role for new profile">
+                        <label class="role-pill" data-role="acharya">
+                            <input type="radio" name="createRole" value="acharya" checked aria-label="Acharya">
+                            <span>आचार्यः (Acharya)</span>
+                        </label>
+                        <label class="role-pill" data-role="admin">
+                            <input type="radio" name="createRole" value="admin" aria-label="Admin">
+                            <span>प्राचार्यः (Admin)</span>
+                        </label>
+                        <label class="role-pill" data-role="parent">
+                            <input type="radio" name="createRole" value="parent" aria-label="Parent">
+                            <span>पालकः (Parent)</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="createPhone">दूरभाष सङ्ख्या (Phone Number)</label>
+                    <input type="tel" id="createPhone" class="form-control" placeholder="१० अंकों की संख्या" required pattern="[0-9]{10}" autocomplete="tel">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="createPin">पिन सेट करें (Set PIN - 4 digits)</label>
+                    <input type="password" id="createPin" class="form-control" placeholder="४ अंकों का पिन" required pattern="[0-9]{4}" autocomplete="new-password">
+                </div>
+                
+                <button type="submit" class="btn-primary btn-login-submit" style="width: 100%; background: var(--secondary-accent);">प्रोफैल् निर्माणम् (Create Profile)</button>
+                <p class="create-note">प्रोफैल् निर्माणानन्तरम् प्रशासकस्य अनुमोदनम् अपेक्षितम्। (Admin approval required after profile creation)</p>
+            </form>
         </div>
     </div>
-
 </div>
 
-<!-- Modals -->
-<div class="modal" id="addNotifModal"><div class="modal-content" style="max-width: 500px;"><h3 style="color: var(--header-bg); font-size: 1.5rem; margin-top: 0;">सूचनां योजयतु (Public Banner)</h3><textarea id="notifMessage" class="form-control" rows="3" placeholder="ಸಂದೇಶ..."></textarea><div style="display:flex; gap:10px; margin-bottom:15px;"><div style="flex:1;"><label>प्रारम्भ-दिनम्</label><input type="date" id="notifStartDate" class="form-control"></div><div style="flex:1;"><label>अन्तिम-दिनम्</label><input type="date" id="notifEndDate" class="form-control"></div></div><div style="display:flex; gap:10px; margin-bottom:20px;"><div style="flex:1;"><label>प्रारम्भ-समयः</label><input type="time" id="notifStartTime" class="form-control"></div><div style="flex:1;"><label>अन्तिम-समयः</label><input type="time" id="notifEndTime" class="form-control"></div></div><button id="notifSubmitBtn" class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="submitNotification()">समर्पयतु</button><button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="document.getElementById('addNotifModal').style.display='none'">निरस्यतु</button></div></div>
-<div class="modal" id="detailsModal"><div class="modal-content"><h3 style="color: var(--header-bg); font-size: 1.5rem; margin-top: 0; border-bottom: 2px solid #C8E6C9; padding-bottom:10px;" id="detailSubject"></h3><p style="font-size: 1.1rem; color: #5D4037; font-weight: bold; text-align:left;">विवरणम् :</p><p id="detailDescription" style="text-align:left; color:#424242; line-height:1.6; white-space: pre-wrap; font-size:1rem;"></p><p style="font-size: 1.1rem; color: #5D4037; font-weight: bold; text-align:left; margin-top:15px;">उपस्थिताः :</p><p id="detailAttendance" style="text-align:left; color:#1B5E20; font-size:0.95rem;"></p><button class="btn-primary" style="width: 100%; margin-top:20px;" onclick="document.getElementById('detailsModal').style.display='none'">पिदधातु</button></div></div>
-<div class="modal" id="loginModal"><div class="modal-content"><h3 style="color: var(--header-bg); font-size: 1.6rem; margin-top: 0;">आचार्य-प्रवेशः</h3><select id="acharyaSelect" class="form-control" style="margin-bottom: 15px;"><option value="">-- आचार्यं चिनोतु --</option></select><input type="password" id="acharyaPin" class="form-control" placeholder="दूरवाणी सङ्ख्या / PIN" style="margin-bottom: 25px; text-align: center;"><button class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="verifyAcharya()">प्रविशतु</button><button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="closeModals()">निरस्यतु</button></div></div>
-<div class="modal" id="adminModal"><div class="modal-content"><h3 style="color: var(--header-bg); font-size: 1.6rem; margin-top: 0;">प्रबन्धक-व्यवस्था</h3><input type="password" id="adminPin" class="form-control" placeholder="****" style="text-align: center; margin-bottom: 25px;"><button class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="verifyAdmin()">प्रविशतु</button><button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="closeModals()">निरस्यतु</button></div></div>
-<div class="modal" id="avalokanamModal"><div class="modal-content" style="max-width: 900px; width: 95%;"><h3 style="color: var(--header-bg); font-size: 1.8rem; margin-top: 0; font-family:'Yatra One', cursive;">पाक्षिक-अवलोकनम्</h3><h4 id="avModalPakshaTitle" style="color:var(--accent-orange); margin-top:0; border-bottom:1px dashed #FFCC80; padding-bottom:10px;"></h4><select id="avClassSelect" class="form-control" style="margin-bottom:15px; font-weight:bold; border:2px solid var(--primary-green);" onchange="renderAvStudents()"></select><div id="avStudentsContainer" style="overflow-x:auto; margin-bottom:20px; text-align:left; background:#FAFAFA; border:1px solid #E0E0E0; border-radius:8px; padding:10px; max-height:50vh;"></div><button id="avSubmitBtn" class="btn-primary" style="width: 100%; margin: 0 0 10px 0; background:#0288D1;" onclick="submitAvalokanam()">समर्पयतु (Submit Evaluation)</button><button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="document.getElementById('avalokanamModal').style.display='none'">निरस्यतु (Cancel)</button></div></div>
+<!-- ============================================================
+     MAIN APP SHELL
+     ============================================================ -->
+<div id="appShell" class="app-shell" style="display: none;">
+    
+    <!-- DESKTOP SIDEBAR -->
+    <aside id="sidebar" class="sidebar" role="navigation" aria-label="Main navigation">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="logo.png" alt="वेदविज्ञानगुरुकुलम्" class="sidebar-logo-img">
+                <div class="logo-text">
+                    <h2 class="sidebar-title-sanskrit">वेदविज्ञानगुरुकुलम्</h2>
+                    <p class="sidebar-subtitle">शैक्षणिक-पोर्टल्</p>
+                </div>
+            </div>
+        </div>
+        
+<nav class="sidebar-nav" role="list">
+            <a href="#" class="nav-item active" data-section="dashboard" role="listitem">
+                <span class="nav-icon">📝</span>
+                <span class="nav-label">अद्यतन-पाठोल्लेखः</span>
+            </a>
+            <a href="#" class="nav-item" data-section="pradarshini" role="listitem">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">पाठोल्लेख-प्रदर्शिनी</span>
+            </a>
+            <a href="#" class="nav-item" data-section="satravalokanamView" role="listitem">
+                <span class="nav-icon">📄</span>
+                <span class="nav-label">सत्रावलोकनम्</span>
+            </a>
+            <a href="#" class="nav-item" data-section="examDeptView" role="listitem">
+                <span class="nav-icon">📜</span>
+                <span class="nav-label">परीक्षा-विभागः</span>
+            </a>
+            <a href="#" class="nav-item" data-section="studentProfileView" role="listitem">
+                <span class="nav-icon">🎓</span>
+                <span class="nav-label">छात्र-विवरणम्</span>
+            </a>
+            <a href="#" class="nav-item" data-section="attendanceView" role="listitem">
+                <span class="nav-icon">📅</span>
+                <span class="nav-label">उपस्थितिः</span>
+            </a>
+            <a href="#" class="nav-item" data-section="syllabusView" role="listitem">
+                <span class="nav-icon">📚</span>
+                <span class="nav-label">पाठ्यक्रमः</span>
+            </a>
+            <a href="#" class="nav-item" data-section="noticeBoardView" role="listitem">
+                <span class="nav-icon">📢</span>
+                <span class="nav-label">सूचना-फलकम्</span>
+            </a>
+            <a href="#" class="nav-item" data-section="adminHubView" role="listitem" id="navAdminHubBtn" style="display: none;">
+                <span class="nav-icon">🏛️</span>
+                <span class="nav-label">प्राचार्य-कक्षः</span>
+            </a>
+            <a href="#" class="nav-item" data-section="acharyaProfileView" role="listitem">
+                <span class="nav-icon">👤</span>
+                <span class="nav-label">आचार्य-विवरणम्</span>
+            </a>
+            <a href="#" class="nav-item" data-section="libraryView" role="listitem">
+        </nav>
+        
+        <div class="sidebar-footer">
+            <div class="user-profile">
+                <div class="user-avatar" id="sidebarUserAvatar">आ</div>
+                <div class="user-info">
+                    <p class="user-name" id="sidebarUserName">आचार्यः</p>
+                    <p class="user-role" id="sidebarUserRole">Acharya</p>
+                </div>
+            </div>
+            <button class="btn-logout" id="sidebarLogout" aria-label="Logout">
+                <span class="logout-icon">⏻</span>
+                <span>निर्गच्छतु</span>
+            </button>
+        </div>
+    </aside>
+    
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav id="bottomNav" class="bottom-nav" role="navigation" aria-label="Mobile navigation">
+        <a href="#" class="bottom-nav-item active" data-section="dashboard">
+            <span class="bottom-nav-icon">📝</span>
+            <span class="bottom-nav-label">पाठोल्लेखः</span>
+        </a>
+        <a href="#" class="bottom-nav-item" data-section="pradarshini">
+            <span class="bottom-nav-icon">📊</span>
+            <span class="bottom-nav-label">प्रदर्शिनी</span>
+        </a>
+        <a href="#" class="bottom-nav-item" data-section="satravalokanamView">
+            <span class="bottom-nav-icon">📄</span>
+            <span class="bottom-nav-label">सत्रावलोकनम्</span>
+        </a>
+        <a href="#" class="bottom-nav-item" data-section="examDeptView">
+            <span class="bottom-nav-icon">📜</span>
+            <span class="bottom-nav-label">परीक्षा-विभागः</span>
+        </a>
+        <a href="#" class="bottom-nav-item" data-section="moreMenu" id="moreMenuToggle">
+            <span class="bottom-nav-icon">⋯</span>
+            <span class="bottom-nav-label">अधिकम्</span>
+        </a>
+    </nav>
+    
+    <!-- MORE MENU DROPDOWN (Mobile) -->
+    <div id="moreMenu" class="more-menu" role="menu" hidden>
+        <div class="more-menu-backdrop"></div>
+        <div class="more-menu-panel">
+            <div class="more-menu-header">
+                <h3>अन्य विकल्पाः</h3>
+                <button class="more-menu-close" id="moreMenuClose" aria-label="Close menu">✕</button>
+            </div>
+            <div class="more-menu-items" role="list">
+                <a href="#" class="more-menu-item" data-section="satravalokanamView" role="menuitem">📄 सत्रावलोकनम्</a>
+                <a href="#" class="more-menu-item" data-section="examDeptView" role="menuitem">📜 परीक्षा-विभागः</a>
+                <a href="#" class="more-menu-item" data-section="studentProfileView" role="menuitem">🎓 छात्र-विवरणम्</a>
+                <a href="#" class="more-menu-item" data-section="attendanceView" role="menuitem">📅 उपस्थितिः</a>
+                <a href="#" class="more-menu-item" data-section="syllabusView" role="menuitem">📚 पाठ्यक्रमः</a>
+                <a href="#" class="more-menu-item" data-section="noticeBoardView" role="menuitem">📢 सूचना-फलकम्</a>
+                <a href="#" class="more-menu-item" data-section="libraryView" role="menuitem">📚 ग्रन्थालयः</a>
+                <hr class="more-menu-divider">
+                <a href="#" class="more-menu-item" data-section="adminPanelView" role="menuitem" id="moreAdminLink">⚙️ प्रशासन-पटलम्</a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- MAIN CONTENT AREA -->
+    <main id="mainContent" class="main-content" role="main">
+        
+        <!-- HEADER (Mobile only, shows user info) -->
+        <header id="mobileHeader" class="mobile-header" role="banner">
+            <div class="mobile-header-left">
+                <button class="icon-btn sidebar-toggle" id="sidebarToggleBtn" aria-label="Open menu" aria-expanded="false">☰</button>
+                <h1 class="mobile-header-title">वेदविज्ञानगुरुकुलम्</h1>
+            </div>
+            <div class="mobile-header-right">
+                <button class="icon-btn" id="mobileNotificationBtn" aria-label="Notifications">🔔</button>
+                <div class="mobile-user-menu" id="mobileUserMenu">
+                    <button class="mobile-user-btn" id="mobileUserBtn" aria-expanded="false" aria-haspopup="true">
+                        <span class="mobile-user-avatar" id="mobileUserAvatar">आ</span>
+                        <span class="mobile-user-name" id="mobileUserName">आचार्यः</span>
+                        <span class="mobile-user-chevron">▾</span>
+                    </button>
+                    <div class="mobile-user-dropdown" id="mobileUserDropdown" role="menu" hidden>
+                        <div class="dropdown-header">
+                            <p class="dropdown-user-name" id="dropdownUserName">आचार्यः</p>
+                            <p class="dropdown-user-role" id="dropdownUserRole">Acharya</p>
+                        </div>
+                        <hr class="dropdown-divider">
+                        <button class="dropdown-item" id="mobileLogoutBtn" role="menuitem">⏻ निर्गच्छतु (Logout)</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <!-- Sidebar backdrop (mobile) -->
+        <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+        
+        <div id="notificationBanner" class="notification-marquee" style="display:none;" role="status" aria-live="polite">
+            <marquee behavior="scroll" direction="left" id="notificationText"></marquee>
+        </div>
+        
+        <div class="container">
+            <div class="reminder-banner" id="reminderBanner">
+                <div class="reminder-text">⏰ किं भवान् पाठोल्लेखं विस्मरति? ಪ್ರತಿದಿನ ರಾತ್ರಿ 8:00 ಗಂಟೆಗೆ ನೆನಪಿಸಲು ಅಲಾರಂ ಸೆಟ್ ಮಾಡಿಕೊಳ್ಳಿ!</div>
+                <button class="btn-primary" style="margin:0; background: var(--secondary-accent); padding:10px 20px; font-size:1rem;" onclick="setupDailyReminder()">🔔 प्रतिदिन-स्मरणम्</button>
+            </div>
+            
+            <!-- 1. DASHBOARD VIEW -->
+            <div id="dashboard" class="view-section active">
+                <div id="latestNoticeBanner" style="display:none;"></div>
+                <h2 class="section-title">अद्यतन-प्रविष्टाः पाठाः (Today's Logs)</h2>
+                <div class="data-card" id="todayDataContainer"><div class="loading-spinner">दत्तांशः आगच्छन् अस्ति...</div></div>
+                
+                <div style="text-align: center; margin-top: 30px;">
+                    <button class="btn-primary" onclick="openLoginModal()" style="font-size: 1.3rem; padding: 15px 30px;">अद्यतन-पाठोल्लेखं कुरु 📝</button>
+                </div>
+                
+                <div style="text-align: center; margin-top: 30px;">
+                    <a class="admin-link" onclick="openAdminModal()" style="cursor:pointer; color: var(--secondary-accent); font-weight:bold; text-decoration:underline;">प्रबन्धक-प्रवेशः (Admin Login)</a>
+                </div>
+            </div>
+            
+            <!-- 2. PRADARSHINI BOARD VIEW -->
+            <div id="pradarshini" class="view-section" style="display: none;">
+                <div class="card">
+                    <h2 class="card-title">📊 पाठोल्लेख-प्रदर्शिनी</h2>
+                    
+                    <div style="text-align: center; margin: 20px 0; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center;">
+                        <label for="boardDate" style="font-weight: 600; font-size: 1.1rem; color: var(--text-dark);">📅 दिनाङ्कं चिनोतु:</label>
+                        <input type="date" id="boardDate" class="form-control" style="width: auto; display: inline-block; padding: 10px; font-size: 1rem;">
+                        <button id="btnDownloadBoardPDF" class="btn-primary" style="background: var(--primary-brand); padding: 10px 20px; font-size: 0.95rem;" onclick="downloadPradarshiniPDF()">📥 PDF डाउनलोड्</button>
+                    </div>
+                    
+                    <div id="pradarshiniBoardContainer" style="overflow-x: auto;"></div>
+                </div>
+            </div>
+            
+            <!-- 3. SATRAVALOKANAM VIEW (Merged Satra + Report Cards) -->
+            <div id="satravalokanamView" class="view-section" style="display: none;">
+                <div class="card">
+                    <div id="satravalokanamHeader" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                        <h2 class="card-title" style="margin: 0;">📄 सत्रावलोकनम् (Unified Semester Evaluation)</h2>
+                        <div id="satravalokanamBreadcrumb" style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted);">
+                            <!-- Breadcrumb rendered by JS -->
+                        </div>
+                    </div>
+                    <div id="satravalokanamContent">
+                        <!-- Step 1: Gana cards, Step 2: Student list, Step 3: Unified report -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 4. EXAM DEPARTMENT VIEW (Unified Exam Hub) -->
+            <div id="examDeptView" class="view-section" style="display: none;">
+                <div class="card">
+                    <div id="examDeptHeader" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+                        <h2 class="card-title" style="margin: 0;">📜 परीक्षा-विभागः (Exam Department)</h2>
+                        <div id="examDeptBreadcrumb" style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted);">
+                            <!-- Breadcrumb rendered by JS -->
+                        </div>
+                    </div>
+                    <div id="examDeptContent">
+                        <!-- Level 1: Sabha cards, Level 2: Year cards, Level 3: Results -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 6. LIBRARY VIEW (Coming Soon) -->
+            <div id="libraryView" class="view-section" style="display: none;">
+                <div class="coming-soon-card">
+                    <div class="coming-soon-icon">📚</div>
+                    <h2 class="coming-soon-title-sanskrit">ग्रन्थालयः</h2>
+                    <p class="coming-soon-title">Library Management</p>
+                    <span class="coming-soon-badge">शीघ्रमेव आगमिष्यति</span>
+                    <p class="coming-soon-desc">Book catalog, issue/return tracking, and digital resources coming soon.</p>
+                </div>
+            </div>
+            
+            <!-- 8. STUDENT 360° PROFILE VIEW -->
+            <div id="studentProfileView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+                        <h2 class="card-title" style="margin: 0;">🎓 छात्र-विवरणम् (Student 360° Profiles)</h2>
+                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                            <select id="studentFilterGana" class="form-control" style="width: auto; min-width: 180px;" onchange="renderStudentsDirectory()">
+                                <option value="">सर्व गणाः (All Ganas)</option>
+                                <option value="तपः">तपः</option>
+                                <option value="तेजः">तेजः</option>
+                                <option value="ओजः">ओजः</option>
+                                <option value="वर्चः">वर्चः</option>
+                                <option value="प्रेयः">प्रेयः</option>
+                                <option value="श्रेयः">श्रेयः</option>
+                                <option value="भ्राजः">भ्राजः</option>
+                                <option value="यशः">यशः</option>
+                            </select>
+                            <input type="text" id="studentSearchInput" class="form-control" placeholder="छात्रस्य नाम अन्विषतु (Search student)..." style="width: auto; min-width: 220px;" oninput="renderStudentsDirectory()">
+                        </div>
+                    </div>
+                    <div id="studentsGridContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+                        <!-- Student cards rendered by renderStudentsDirectory() -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 9. ATTENDANCE REGISTER VIEW (Gana-wise Monthly) -->
+            <div id="attendanceView" class="view-section" style="display: none;">
+                <div class="card">
+                    <h2 class="card-title" style="margin: 0 0 20px 0;">उपस्थिति-पञ्जिका (Monthly Attendance Register)</h2>
+                    
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 20px; padding: 16px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">गणः (Gana):</label>
+                            <div class="pill-tabs" id="attendanceGanaTabs" style="margin: 0;">
+                                <button class="pill-tab active" data-gana="तपः" onclick="setAttendanceGana('तपः')">तपः</button>
+                                <button class="pill-tab" data-gana="तेजः" onclick="setAttendanceGana('तेजः')">तेजः</button>
+                                <button class="pill-tab" data-gana="ओजः" onclick="setAttendanceGana('ओजः')">ओजः</button>
+                                <button class="pill-tab" data-gana="वर्चः" onclick="setAttendanceGana('वर्चः')">वर्चः</button>
+                                <button class="pill-tab" data-gana="प्रेयः" onclick="setAttendanceGana('प्रेयः')">प्रेयः</button>
+                                <button class="pill-tab" data-gana="श्रेयः" onclick="setAttendanceGana('श्रेयः')">श्रेयः</button>
+                                <button class="pill-tab" data-gana="भ्राजः" onclick="setAttendanceGana('भ्राजः')">भ्राजः</button>
+                                <button class="pill-tab" data-gana="यशः" onclick="setAttendanceGana('यशः')">यशः</button>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <label for="attMonthPicker" style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">मासः (Month):</label>
+                            <input type="month" id="attMonthPicker" class="form-control" style="width: auto; min-width: 180px;" onchange="renderAttendanceMatrix()">
+                        </div>
+                    </div>
+                    
+                    <!-- Legend -->
+                    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; padding: 12px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-light); font-size: 0.85rem;">
+                        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; border-radius: 4px; background: #E8F5E9; border: 1px solid #4CAF50;"></span> <span style="color: #1B5E20; font-weight: 600;">✓ उपस्थितः</span></span>
+                        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFFDE7; border: 1px solid #FBC02D;"></span> <span style="color: #B76E00; font-weight: 600;">~ आंशिकः</span></span>
+                        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFEBEE; border: 1px solid #E53935;"></span> <span style="color: #C62828; font-weight: 600;">✗ अनुपस्थितः</span></span>
+                        <span style="display: flex; align-items: center; gap: 6px;"><span style="color: #9CA3AF; font-weight: 600;">— पाठः नास्ति</span></span>
+                    </div>
+                    
+                    <div id="attendanceMatrixContainer" style="overflow-x: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md);">
+                        <!-- Matrix table rendered by renderAttendanceMatrix() -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 10. SYLLABUS TRACKER VIEW (Paksha-wise Syllabus) -->
+            <div id="syllabusView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+                        <h2 class="card-title" style="margin: 0;">📚 पाठ्यक्रम-प्रगतिः (Paksha-wise Syllabus Tracker)</h2>
+                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                            <select id="syllabusFilterGana" class="form-control" style="width: auto; min-width: 180px;" onchange="renderSyllabusTracker()">
+                                <option value="">सर्व गणाः (All Ganas)</option>
+                                <option value="तपः">तपः</option>
+                                <option value="तेजः">तेजः</option>
+                                <option value="ओजः">ओजः</option>
+                                <option value="वर्चः">वर्चः</option>
+                                <option value="प्रेयः">प्रेयः</option>
+                                <option value="श्रेयः">श्रेयः</option>
+                                <option value="भ्राजः">भ्राजः</option>
+                                <option value="यशः">यशः</option>
+                            </select>
+                            <select id="syllabusFilterAcharya" class="form-control" style="width: auto; min-width: 200px;" onchange="renderSyllabusTracker()">
+                                <option value="">सर्व आचार्याः (All Acharyas)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="syllabusCardsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px;">
+                        <!-- Subject cards rendered by renderSyllabusTracker() -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 11. NOTICE BOARD & CALENDAR VIEW -->
+            <div id="noticeBoardView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+                        <h2 class="card-title" style="margin: 0;">📢 सूचना-फलकम् तथा पञ्चाङ्गम् (Notice Board & Calendar)</h2>
+                        <button id="addNoticeBtn" class="btn-primary" style="background: var(--secondary-accent); display: none;" onclick="toggleAddNoticeForm()">
+                            + नूतन-सूचना (Add Notice)
+                        </button>
+                    </div>
+                    
+                    <!-- Add Notice Form (inline, toggled) -->
+                    <div id="addNoticeForm" style="display: none; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 20px; margin-bottom: 24px;">
+                        <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">नूतन-सूचना योजयतु (Add New Notice)</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                            <div class="form-group">
+                                <label class="form-label">शीर्षकम् (Title) *</label>
+                                <input type="text" id="noticeTitle" class="form-control" placeholder="उदाः श्रावणमासे परीक्षा" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">श्रेणी (Category) *</label>
+                                <select id="noticeCategory" class="form-control" required>
+                                    <option value="">-- चिनोतु --</option>
+                                    <option value="exam">📝 परीक्षा (Exam)</option>
+                                    <option value="holiday">🏖️ अनध्यायः (Holiday)</option>
+                                    <option value="event">🎉 उत्सवः (Event)</option>
+                                    <option value="general">📋 सामान्य-सूचना (General)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">दिनाङ्कः (Date) *</label>
+                                <input type="date" id="noticeDate" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">विवरणम् (Description) *</label>
+                            <textarea id="noticeDescription" class="form-control" rows="3" placeholder="सूचनायाः विवरणम् लिखतु..." required></textarea>
+                        </div>
+                        <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                            <button class="btn-primary btn-secondary" onclick="toggleAddNoticeForm()">निरस्यतु (Cancel)</button>
+                            <button class="btn-primary" onclick="saveNotice()" style="background: var(--secondary-accent);">संचीयतु (Save)</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Two-column layout -->
+                    <div style="display: grid; grid-template-columns: 1fr 350px; gap: 24px;">
+                        <!-- Left column: Notices List -->
+                        <div style="min-width: 0;">
+                            <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📋 आधिकारिक-सूचनाः (Official Notices)</h4>
+                            <div id="noticesListContainer" style="display: flex; flex-direction: column; gap: 12px;">
+                                <!-- Notices rendered by renderNoticeBoard() -->
+                            </div>
+                        </div>
+                        
+                        <!-- Right column: Upcoming Holidays/Events -->
+                        <div>
+                            <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📅 आगमानि अनध्यायाः/उत्सवाः (Upcoming)</h4>
+                            <div id="upcomingHolidaysContainer" style="display: flex; flex-direction: column; gap: 10px;">
+                                <!-- Upcoming holidays/events rendered by renderNoticeBoard() -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 12. ADMIN HUB VIEW (Paksha-wise Analytics) -->
+            <div id="adminHubView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <h2 class="card-title" style="margin: 0 0 20px 0;">🏛️ प्राचार्य-कक्षः (Admin Hub)</h2>
+                    
+                    <!-- Sub-tab Navigation -->
+                    <div class="pill-tabs" id="adminHubSubTabs" style="margin-bottom: 24px;">
+                        <button class="pill-tab active" data-subtab="pakshaReport" onclick="switchAdminHubSubTab('pakshaReport')">📊 पाक्षिक-प्रतिवेदनम्</button>
+                        <button class="pill-tab" data-subtab="notices" onclick="switchAdminHubSubTab('notices')">📢 सूचना-प्रबन्धनम्</button>
+                    </div>
+                    
+                    <!-- Paksha Report Panel -->
+                    <div id="adminHubPakshaReport" class="admin-hub-panel" style="display: block;">
+                        <!-- Top Controls Bar -->
+                        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 24px; padding: 16px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">पक्षः (Paksha):</label>
+                                <select id="reportPakshaSelect" class="form-control" style="width: auto; min-width: 380px;" onchange="renderPakshaReport()">
+                                    <option value="kartika-krishna">कार्तिक-कृष्णपक्षः (Nov 25 – Dec 09, 2026)</option>
+                                    <option value="margashirsha-shukla">मार्गशीर्ष-शुक्लपक्षः (Dec 10 – Dec 24, 2026)</option>
+                                    <option value="margashirsha-krishna">मार्गशीर्ष-कृष्णपक्षः (Dec 25 – Jan 08, 2027)</option>
+                                    <option value="pausha-shukla">पौष-शुक्लपक्षः (Jan 09 – Jan 22, 2027)</option>
+                                    <option value="pausha-krishna">पौष-कृष्णपक्षः (Jan 23 – Feb 06, 2027)</option>
+                                    <option value="magha-shukla">माघ-शुक्लपक्षः (Feb 07 – Feb 20, 2027)</option>
+                                    <option value="magha-krishna">माघ-कृष्णपक्षः (Feb 21 – Mar 08, 2027)</option>
+                                    <option value="phalguna-shukla">फाल्गुन-शुक्लपक्षः (Mar 09 – Mar 22, 2027)</option>
+                                    <option value="phalguna-krishna">फाल्गुन-कृष्णपक्षः (Mar 23 – Apr 06, 2027)</option>
+                                    <option value="chaitra-shukla">चैत्र-शुक्लपक्षः (Apr 07 – Apr 21, 2027)</option>
+                                </select>
+                            </div>
+                            <div style="display: flex; gap: 10px; margin-left: auto;">
+                                <button class="btn-primary" onclick="exportPakshaCSV()" style="background: var(--success-green);">📥 CSV / Excel</button>
+                                <button class="btn-primary" onclick="exportPakshaPDF()" style="background: var(--primary-brand);">🖨️ PDF / Print</button>
+                            </div>
+                        </div>
+                        
+                        <!-- 4 Summary KPI Cards -->
+                        <div id="pakshaKpiContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
+                            <!-- KPI cards rendered by renderPakshaReport() -->
+                        </div>
+                        
+                        <!-- Acharya-wise Paksha Table -->
+                        <div class="card" style="margin-bottom: 24px;">
+                            <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">👨‍🏫 आचार्य-वार पाक्षिक सारांश (Acharya-wise Paksha Summary)</h4>
+                            <div id="pakshaAcharyaTableContainer" style="overflow-x: auto;">
+                                <!-- Table rendered by renderPakshaReport() -->
+                            </div>
+                        </div>
+                        
+                        <!-- Gana-wise Summary Table -->
+                        <div class="card">
+                            <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📚 गण-वार पाक्षिक सारांश (Gana-wise Paksha Summary)</h4>
+                            <div id="pakshaGanaTableContainer" style="overflow-x: auto;">
+                                <!-- Table rendered by renderPakshaReport() -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Notices Shortcut Panel -->
+                    <div id="adminHubNotices" class="admin-hub-panel" style="display: none; text-align: center; padding: 40px;">
+                        <div class="coming-soon-icon" style="font-size: 4rem; margin-bottom: 20px;">📢</div>
+                        <h3 style="color: var(--primary-brand); margin: 0 0 12px 0; font-family: 'Playfair Display', serif;">सूचना-प्रबन्धनम् (Notice Management)</h3>
+                        <p style="color: var(--text-muted); margin: 0 0 24px 0; font-size: 1rem;">पूर्ण सूचना-फलकम् खोलतु</p>
+                        <button class="btn-primary" onclick="showSection('noticeBoardView')" style="background: var(--secondary-accent); font-size: 1.1rem; padding: 12px 28px;">
+                            सूचना-फलकम् खोलतु (Open Notice Board)
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 10. DATA ENTRY FORM VIEW -->
+            <div id="entryFormSection" class="view-section" style="display:none;">
+                <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--secondary-accent); font-size: 1.6rem;"></span></h2>
+                
+                <div id="acharyaAvalokanamContainer" style="display:none; margin-bottom:20px; text-align:center; background: #F3E5F5; padding:15px; border-radius: 12px; border: 1px solid #CE93D8;">
+                    <h4 style="color: #6A1B9A; margin-top: 0;">सत्रावलोकनम् (Periodical Evaluation)</h4>
+                    <p style="font-size: 0.9rem; color: #4A235A;">प्रशासकेन अवलोकनं सक्रियकृतम् अस्ति। कृपया छात्र-मूल्याङ्कनं पूरयन्तु।</p>
+                    <button class="btn-primary" style="background: #8E44AD; margin: 0;" onclick="openAvalokanamModal()">📝 अवलोकनं पूरयतु (Fill Evaluation)</button>
+                </div>
+                
+                <div id="acharyaMessageContainer"></div> 
+                <div id="avalokanamAlertBanner" style="display:none; background: linear-gradient(135deg, #E3F2FD, #BBDEFB); border: 1px solid #90CAF9; border-radius: 12px; padding: 15px; margin-bottom: 20px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+                    <h4 style="color: #1565C0; margin: 0 0 10px 0; font-size: 1.2rem; font-family: 'Playfair Display', serif;">📝 <span id="activePakshaName"></span>पाक्षिक-अवलोकनम्</h4>
+                    <p style="margin: 0 0 15px 0; color: #0D47A1; font-weight: 600;">ದಯವಿಟ್ಟು ನಿಮ್ಮ ಈ ಪಕ್ಷದ ಮೌಲ್ಯಮಾಪನವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ (Please complete the evaluation).</p>
+                    <button class="btn-primary" style="margin: 0; background: #1565C0; padding: 10px 24px; font-size: 1rem;" onclick="openAvalokanamModal()">अवलोकनं पूरयतु (Fill Evaluation)</button>
+                </div>
+                <div id="holidayBannerForm" style="display:none;" class="holiday-banner"></div>
+                
+                <div class="card" id="mainFormCard">
+                    
+                    <!-- TABS FOR CLASSES vs DUTIES -->
+                    <div class="pill-tabs" style="justify-content: center; margin-bottom: 24px;">
+                        <button class="pill-tab active" id="tabEntryClasses" onclick="switchEntryTab('classes')">📚 पाठाः (Classes)</button>
+                        <button class="pill-tab" id="tabEntryDuties" onclick="switchEntryTab('duties')">🛡️ दायित्वानि (Duties)</button>
+                    </div>
+                    
+                    <!-- CLASSES SECTION -->
+                    <div id="entryClassesDiv">
+                        <div class="form-group"><label class="form-label">दिनाङ्कः (Date)</label><input type="date" id="dateInput" class="form-control" readonly></div>
+                        <div class="form-group"><label class="form-label">कक्षा (Class / Gana)</label><select id="classSelect" class="form-control" onchange="handleClassSelection()"></select><div id="submissionStatus" style="font-size: 0.9rem; margin-top: 10px; font-weight: 600; background: var(--bg-secondary); padding: 10px; border-radius: 8px; border: 1px dashed var(--border-light); text-align: center;"></div></div>
+                        <div class="form-group" id="leaveGroup" style="display:none; background: #FFF8F0; padding: 15px; border-radius: 12px; border: 1px solid #FFD8A8; margin-bottom: 20px;">
+                            <label style="display: flex; align-items: center; gap: 8px; color: #C62828; font-weight: 600; cursor: pointer; margin: 0; font-size: 1.05rem;">
+                                <input type="checkbox" id="leaveCheckbox" style="width: 18px; height: 18px; accent-color: #C62828;" onchange="toggleLeaveMode()">🚫 अद्य एतां कक्षां न पाठयामि / अपाठयम् (Not taking this class)
+                            </label>
+                            <div id="applyAllDiv" style="display:none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #FFC480;">
+                                <label style="display: flex; align-items: center; gap: 8px; color: #E65100; font-weight: 600; cursor: pointer; margin: 0; font-size: 0.95rem;">
+                                    <input type="checkbox" id="applyAllCheckbox" style="width: 16px; height: 16px; accent-color: #E65100;">सर्वाभ्यः कक्षाभ्यः इदमेव कारणम् (Apply to ALL my pending classes today)
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-group"><label class="form-label" id="descLabel">पाठस्य विवरणम् (Lesson Description)</label><textarea id="descriptionInput" class="form-control" rows="5"></textarea></div>
+                        <div class="form-group" id="attendanceSection" style="display:none;"><label class="form-label">उपस्थिताः छात्राः (Attendance) <span style="font-size: 0.85rem; color: var(--secondary-accent);">*ಬಂದವರ ಹೆಸರಿಗೆ ಟಿಕ್ ಮಾಡಿ</span></label><div class="attendance-container" id="attendanceContainer"></div></div>
+                        <button id="submitBtn" class="btn-primary" style="width: 100%; margin-top: 12px;" onclick="submitLesson()">समर्पयतु (Submit Class)</button>
+                    </div>
+                    
+                    <!-- DUTIES SECTION -->
+                    <div id="entryDutiesDiv" style="display:none;">
+                        <h4 style="color: var(--primary-brand); margin-top: 0; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border-light);">अद्यतनीय-दायित्वानि (Today's Special Duties)</h4>
+                        <div id="dutiesListContainer"></div>
+                        <button id="submitDutiesBtn" class="btn-primary" style="width: 100%; margin-top: 16px; background: #1565C0;" onclick="submitDuties()">समर्पयतु (Submit Duties)</button>
+                    </div>
+                    
+                    <hr style="border: 0; border-top: 1px solid var(--border-light); margin: 28px 0;">
+                    <button class="btn-primary btn-secondary" style="width: 100%; margin: 0 0 10px 0;" onclick="showSection('dashboard')">निर्गच्छतु (Back)</button>
+                    <button class="btn-primary btn-danger" style="width: 100%; margin: 0;" onclick="logout()">पूर्ण-निर्गच्छतु (Logout)</button>
+                </div>
+            </div>
+            
+            <!-- 9. ADMIN PANEL VIEW -->
+            <div id="adminPanelView" class="view-section" style="display:none;">
+                <h2 class="section-title">दत्तांश-निर्वहणम् (Advanced Reports & CMS)</h2>
+                <div class="card" style="max-width: 1100px; padding: 24px;">
+                    <div class="pill-tabs">
+                        <button class="pill-tab active" onclick="switchReportCategory('lesson', this)">📚 Lesson Reports</button>
+                        <button class="pill-tab" onclick="switchReportCategory('attendance', this)">👤 Attendance</button>
+                        <button class="pill-tab" onclick="switchReportCategory('cms', this)">⚙️ System Settings</button>
+                        <button class="pill-tab" onclick="switchReportCategory('ai_chat', this)">🤖 Ask AI</button>
+                        <button class="pill-tab" style="color: var(--secondary-accent); font-weight: 600;" onclick="openAdminLogEntry()">✍️ Add Missing Log</button>
+                    </div>
+                    
+                    <!-- AI CHAT SECTION -->
+                    <div id="aiChatSection" style="display:none;">
+                        <div class="card" style="background: linear-gradient(135deg, #F3E5F5, #E1BEE7); border: 1px solid #CE93D8;">
+                            <h3 style="margin-top: 0; color: #4A148C; font-family: 'Playfair Display', serif; font-size: 1.5rem;">🤖 AI Data Analyst (Gemini)</h3>
+                            <p style="color: #6A1B9A; font-size: 1rem; margin-bottom: 20px; font-weight: 500;">गुरुकुलस्य दत्तांशस्य विषये किमपि प्रच्छतु (Ask any complex question about your Gurukulam data in Kannada or English).</p>
+                            <div id="aiChatHistory" style="background: white; border-radius: 12px; padding: 20px; height: 350px; overflow-y: auto; margin-bottom: 20px; border: 2px solid #E1BEE7; display: flex; flex-direction: column; gap: 15px;">
+                                <div class="ai-msg">🙏 नमस्कारः! भवान् किं ज्ञातुम् इच्छति?<br>ನಾನು ನಿಮ್ಮ AI ಡೇಟಾ ಅನಲಿಸ್ಟ್. ಗುರುಕುಲದ ಯಾವುದೇ ಡೇಟಾವನ್ನು ಕೇಳಿ!</div>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="aiPromptInput" class="form-control" placeholder="ಉದಾ: ಶ್ರಾವಣ ಶುಕ್ಲ ಪಕ್ಷದಲ್ಲಿ ಯಾರೆಲ್ಲಾ ಗೈರಾಗಿದ್ದರು?..." style="border: 2px solid #CE93D8;" onkeypress="if(event.key === 'Enter') askGeminiAI()">
+                                <button class="btn-primary" style="margin: 0; background: #8E24AA; padding: 12px 25px; font-size: 1.1rem;" id="aiSendBtn" onclick="askGeminiAI()">Ask 🚀</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- CMS SECTION -->
+                    <div id="cmsSection" style="display:none;">
+                        <div class="radio-tabs" style="background: #E3F2FD; border-color: #90CAF9;">
+                            <label><input type="radio" name="cmsType" value="cms_student" checked onchange="handleCMSChange()"> 🎓 Students</label>
+                            <label><input type="radio" name="cmsType" value="cms_acharya" onchange="handleCMSChange()"> 👨‍🏫 Acharyas</label>
+                            <label><input type="radio" name="cmsType" value="cms_timetable" onchange="handleCMSChange()"> 🗓️ Timetable</label>
+                            <label><input type="radio" name="cmsType" value="cms_holiday" onchange="handleCMSChange()"> 🏖️ Holidays</label>
+                            <label><input type="radio" name="cmsType" value="cms_message" onchange="handleCMSChange()"> ✉️ Messages</label>
+                            <label><input type="radio" name="cmsType" value="cms_avalokanam" onchange="handleCMSChange()"> 📊 Avalokanam</label>
+                            <label><input type="radio" name="cmsType" value="cms_duties" onchange="handleCMSChange()"> 🛡️ Duties</label>
+                        </div>
+                        
+                        <div id="cms_duties_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">🛡️ Assign Extra Responsibilities</h4>
+                            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 15px;">Assign special duties (e.g. ಗೋಶಾಲೆ, ಭೋಜನ) to Acharyas. They can log their observations daily.</p>
+                            <div class="cms-grid"><select id="cmsDutyAch" class="form-control" onchange="loadCMSDuties()"></select></div>
+                            <textarea id="cmsDutyText" class="form-control" rows="3" placeholder="Comma separated duties (e.g. गौशाला, भोजन-व्यवस्था)" style="margin-bottom: 15px;"></textarea>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="saveCMSDuties()">Save Duties</button>
+                        </div>
+                        
+                        <div id="cms_avalokanam_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">📊 Pakshika Avalokanam Control</h4>
+                            <div class="cms-grid"><input type="text" id="cmsPakshaName" class="form-control" placeholder="Paksha Name (e.g. श्रावण-शुक्ल-पक्षः)"></div>
+                            <div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
+                                <button class="btn-primary" style="background: var(--success-green); margin: 0;" onclick="setAvalokanamStatus('ON')">▶️ Start Evaluation (ON)</button>
+                                <button class="btn-primary" style="background: #D32F2F; margin: 0;" onclick="setAvalokanamStatus('OFF')">⏹️ Close Evaluation (OFF)</button>
+                            </div>
+                            <div style="margin-top: 15px; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 8px;">
+                                <span style="font-weight: 600; color: var(--text-dark);">Current Status: </span>
+                                <span id="cmsAvalokanamStatusText" style="color: var(--secondary-accent); font-weight: 600;">OFF</span>
+                            </div>
+                        </div>
+                        
+                        <div id="cms_student_form" class="cms-section active">
+                            <h4 style="margin-top: 0; color: #1565C0;">➕ Add New Student</h4>
+                            <div class="cms-grid">
+                                <input type="text" id="cmsStuName" class="form-control" placeholder="Student Name (संस्कृतम्)">
+                                <select id="cmsStuVibhaga" class="form-control"><option value="सामान्य">सामान्य</option><option value="वेदान्त">वेदान्त</option><option value="व्याकरण">व्याकरण</option></select>
+                                <input type="text" id="cmsStuGana" class="form-control" placeholder="Gana (e.g. तपः)">
+                                <input type="text" id="cmsStuVeda" class="form-control" placeholder="Vedapatha (e.g. कपिलः)">
+                            </div>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="submitCMS('addStudent')">Save Student</button>
+                        </div>
+                        
+                        <div id="cms_acharya_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">➕ Add New Acharya</h4>
+                            <div class="cms-grid">
+                                <input type="text" id="cmsAchName" class="form-control" placeholder="Acharya Name">
+                                <input type="text" id="cmsAchPass" class="form-control" placeholder="Password / PIN">
+                                <input type="text" id="cmsAchVeda" class="form-control" placeholder="Veda Mapping (or leave blank)">
+                            </div>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="submitCMS('addAcharya')">Save Acharya</button>
+                        </div>
+                        
+                        <div id="cms_timetable_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">➕ Add Timetable Entry</h4>
+                            <div class="cms-grid">
+                                <select id="cmsTimeAch" class="form-control"></select>
+                                <input type="text" id="cmsTimeGana" class="form-control" placeholder="Gana (e.g. श्रेयः + भ्राजः)">
+                                <input type="text" id="cmsTimeSlot" class="form-control" placeholder="Time (e.g. 08:30–09:25)">
+                                <input type="text" id="cmsTimeSubj" class="form-control" placeholder="Subject">
+                                <select id="cmsTimeVib" class="form-control"><option value="सामान्य">सामान्य</option><option value="वेदान्त">वेदान्त</option><option value="व्याकरण">व्याकरण</option></select>
+                            </div>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="submitCMS('addTimetable')">Save Timetable</button>
+                        </div>
+                        
+                        <div id="cms_holiday_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">➕ Add Holiday</h4>
+                            <div class="cms-grid"><input type="date" id="cmsHolDate" class="form-control"><input type="text" id="cmsHolReason" class="form-control" placeholder="Reason (e.g. स्वतन्त्रता-दिनम्)"></div>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="submitCMS('addHoliday')">Save Holiday</button>
+                        </div>
+                        
+                        <div id="cms_message_form" class="cms-section">
+                            <h4 style="margin-top: 0; color: #1565C0;">✉️ Send Direct Message</h4>
+                            <div class="cms-grid"><select id="cmsMsgAch" class="form-control"></select><input type="date" id="cmsMsgExpiry" class="form-control" title="Expiry Date"></div>
+                            <textarea id="cmsMsgText" class="form-control" rows="2" placeholder="Type your message here..." style="margin-bottom: 15px;"></textarea>
+                            <button class="btn-primary" style="padding: 10px 18px; font-size: 0.95rem; margin: 0;" onclick="submitCMS('addMessage')">Send Message</button>
+                        </div>
+                        
+                        <div style="margin-top: 20px; text-align: right;">
+                            <button class="btn-primary" style="background: #424242; padding: 8px 18px; font-size: 0.9rem;" onclick="renderCMSTable()">🔄 View/Refresh Existing Records</button>
+                        </div>
+                    </div>
+                    
+                    <!-- REPORTS SECTION -->
+                    <div id="reportsSection">
+                        <div class="radio-tabs" id="lessonSubTabs"><label><input type="radio" name="repType" value="acharya_wise" checked onchange="handleReportTypeChange()"> Acharya-wise</label><label><input type="radio" name="repType" value="gana_wise" onchange="handleReportTypeChange()"> Gana-wise</label><label><input type="radio" name="repType" value="dept_all" onchange="handleReportTypeChange()"> Dept-wise</label><label><input type="radio" name="repType" value="advanced_combined" onchange="handleReportTypeChange()"> Combined Log</label><label><input type="radio" name="repType" value="avalokanam_report" onchange="handleReportTypeChange()"> 📝 Avalokanam Report</label></div>
+                        <div class="radio-tabs" id="attendanceSubTabs" style="display:none;"><label><input type="radio" name="repType" value="student_date_wise" onchange="handleReportTypeChange()"> Student Date-wise</label><label><input type="radio" name="repType" value="student_class_wise" onchange="handleReportTypeChange()"> Student Class-wise</label><label><input type="radio" name="repType" value="student_overall" checked onchange="handleReportTypeChange()"> Student Overall</label></div>
+                        <div class="filter-grid" id="advancedFilters">
+                            <div class="filter-col"><label class="form-label">From Date</label><input type="date" id="advFilterFrom" class="form-control"></div>
+                            <div class="filter-col"><label class="form-label">To Date</label><input type="date" id="advFilterTo" class="form-control"></div>
+                            <div class="filter-col"><label class="form-label">Department</label><select id="advFilterDept" class="form-control" onchange="populateCascadingFilters()"></select></div>
+                            <div class="filter-col"><label class="form-label">Gana (गणः)</label><select id="advFilterGana" class="form-control" onchange="populateCascadingFilters()"></select></div>
+                            <div class="filter-col"><label class="form-label">Subject (विषयः)</label><select id="advFilterSubject" class="form-control" onchange="populateCascadingFilters()"></select></div>
+                            <div class="filter-col"><label class="form-label">Acharya</label><select id="advFilterAcharya" class="form-control" onchange="populateCascadingFilters()"></select></div>
+                            <div class="filter-col"><label class="form-label">Student</label><select id="advFilterStudent" class="form-control"></select></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; flex-wrap: wrap; gap: 15px;">
+                            <div id="activeFilterChips" class="active-chips"></div>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn-primary btn-secondary" style="margin: 0; padding: 10px 18px; font-size: 1rem;" onclick="resetAdvancedFilters()">Reset Filters ↺</button>
+                                <button class="btn-primary" style="margin: 0; padding: 10px 28px; font-size: 1rem;" onclick="generateAdvancedReport()">Apply Filters ⚡</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <hr style="border: 0; height: 1px; background: var(--border-light); margin: 28px 0;">
+                    <div id="reportSummaryContainer" class="summary-cards-grid" style="display:none;"></div>
+                    <div id="reportSnapshotArea" style="overflow-x: auto; display:none; margin-top: 20px; background: white; padding: 24px; border-radius: 14px; border: 1px solid var(--border-light);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                            <h2 class="report-header" id="reportHeaderTitle" style="margin: 0; border: none; text-align: left;">Preview</h2>
+                            <div id="downloadControlsDiv" style="display: flex; align-items: center; gap: 10px; background: var(--bg-secondary); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border-light);">
+                                <label style="font-weight: 600; color: var(--text-dark); margin: 0; font-size: 0.9rem;">Download ▼</label>
+                                <select id="exportFormatSelect" class="form-control" style="width: auto; padding: 6px; margin: 0; border-color: var(--border-light); font-size: 0.9rem;">
+                                    <option value="pdf">As PDF</option>
+                                    <option value="excel">As Excel (.xlsx)</option>
+                                    <option value="png">As PNG</option>
+                                </select>
+                                <button class="btn-primary" style="background: var(--primary-brand); margin: 0; padding: 8px 16px; font-size: 0.9rem;" onclick="executeDownload()">Download 📥</button>
+                            </div>
+                        </div>
+                        <div id="deleteControlHeader" style="display: none; text-align: right; font-size: 0.8rem; color: #D32F2F; margin-bottom: 5px;">Delete actions are permanent</div>
+                        <table class="report-table" id="reportTableBody"></table>
+                    </div>
+                    
+                    <hr style="border: 0; height: 1px; background: var(--success-green); margin: 30px 0; opacity: 0.3;">
+                    <div style="text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;">
+                        <button class="btn-primary" style="background: #8E24AA;" onclick="document.getElementById('addNotifModal').style.display='flex'">सूचनाः पश्यतु (Public Notifications) 📢</button>
+                        <button class="btn-primary btn-secondary" style="background: #424242;" onclick="showSection('dashboard')">मुख्यपृष्ठम् (Home) 🏠</button>
+                        <button class="btn-primary btn-danger" onclick="logout()">पूर्ण-निर्गच्छतु (Logout)</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ACHARYA LIVING CV & QUALITY PERFORMANCE PORTFOLIO -->
+            <div id="acharyaProfileView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <!-- Top Header Bar -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--border-light);">
+                        <h2 class="card-title" style="margin: 0; color: var(--primary-brand);">👤 आचार्य-विवरणम् (Living CV & Quality Portfolio)</h2>
+                        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                            <!-- Admin-only selector -->
+                            <div id="adminProfileSelectorWrap" style="display: none;">
+                                <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">आचार्यं चिनोतु:</label>
+                                <select id="profileAcharyaSelect" class="form-control" style="width: auto; min-width: 240px;" onchange="loadAcharyaProfile()"></select>
+                            </div>
+                            <button class="btn-primary" onclick="printAcharyaCV()" style="background: var(--primary-brand);">🖨️ CV डाउनलोड् (PDF)</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Performance Metrics Strip (3 KPI cards) -->
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px;">
+                        <div class="kpi-card" style="background: linear-gradient(135deg, #FFF8F0, #FFEBEE); border: 1px solid #FFD8A8; border-radius: 14px; padding: 20px; text-align: center;">
+                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">कुल-पाठोल्लेखाः</div>
+                            <div id="cvMetricLessons" style="font-size: 2.5rem; font-weight: 700; color: var(--secondary-accent); font-family: 'Playfair Display', serif;">—</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Total Lessons Logged</div>
+                        </div>
+                        <div class="kpi-card" style="background: linear-gradient(135deg, #E8F5E9, #F1F8E9); border: 1px solid #A5D6A7; border-radius: 14px; padding: 20px; text-align: center;">
+                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">पाठ्यक्रम-प्रगतिः</div>
+                            <div id="cvMetricSyllabus" style="font-size: 2.5rem; font-weight: 700; color: var(--success-green); font-family: 'Playfair Display', serif;">—</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">9-Paksha Syllabus %</div>
+                        </div>
+                        <div class="kpi-card" style="background: linear-gradient(135deg, #F3E5F5, #EDE7F6); border: 1px solid #CE93D8; border-radius: 14px; padding: 20px; text-align: center;">
+                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">विशेष-योगदानानि</div>
+                            <div id="cvMetricContributions" style="font-size: 2.5rem; font-weight: 700; color: #8E24AA; font-family: 'Playfair Display', serif;">—</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Verified Contributions</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Sub-tabs -->
+                    <div class="pill-tabs" id="acharyaProfileSubTabs" style="margin-bottom: 20px;">
+                        <button class="pill-tab active" data-subtab="cv" onclick="switchAcharyaProfileSubTab('cv')">📄 शैक्षणिक-परिचयः (CV)</button>
+                        <button class="pill-tab" data-subtab="contributions" onclick="switchAcharyaProfileSubTab('contributions')">🌟 विशेष-योगदानम् (Contributions)</button>
+                    </div>
+                    
+                    <!-- TAB 1: CV -->
+                    <div id="cvTabContent" class="acharya-profile-tab-panel" style="display: block;">
+                        <!-- Read-only CV Display -->
+                        <div id="cvDisplayContainer" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 24px; margin-bottom: 20px;">
+                            <!-- CV content rendered by JS -->
+                        </div>
+                        
+                        <!-- Edit CV Button -->
+                        <div style="text-align: right; margin-bottom: 16px;">
+                            <button class="btn-primary" id="btnEditCV" onclick="toggleCVEditForm()" style="background: var(--secondary-accent);">✏️ सम्पादयतु (Edit CV)</button>
+                        </div>
+                        
+                        <!-- Collapsible Edit CV Form -->
+                        <div id="cvEditFormWrap" style="display: none; background: white; border: 1px solid var(--border-light); border-radius: 14px; padding: 24px;">
+                            <h4 style="color: var(--primary-brand); margin: 0 0 20px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--secondary-accent); padding-bottom: 10px;">✏️ शैक्षणिक-परिचयं सम्पादयतु (Edit CV)</h4>
+                            
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+                                <div class="form-group">
+                                    <label class="form-label">पदनाम (Designation) *</label>
+                                    <input type="text" id="cvDesignation" class="form-control" placeholder="उदाः वरिष्ठ आचार्यः, व्याकरण-आचार्यः">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">विशेषीकरणम् (Specialization) *</label>
+                                    <input type="text" id="cvSpecialization" class="form-control" placeholder="उदाः व्याकरणम्, वेदान्तः, न्यायः">
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label class="form-label">जीवनी (Bio / Introduction) *</label>
+                                    <textarea id="cvBio" class="form-control" rows="3" placeholder="संक्षिप्त-परिचयः लिखतु (Short professional bio)..."></textarea>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label class="form-label">शैक्षिक-योग्यताः (Education) *</label>
+                                    <textarea id="cvEducation" class="form-control" rows="3" placeholder="उच्चतम-डिग्री, विश्वविद्यालय, वर्ष (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label class="form-label">अनुभवः (Experience) *</label>
+                                    <textarea id="cvExperience" class="form-control" rows="3" placeholder="पदनाम, संस्था, कालावधि, उत्तरदायित्वानि (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label class="form-label">प्रकाशनानि (Publications)</label>
+                                    <textarea id="cvPublications" class="form-control" rows="3" placeholder="शोध-पत्राणि, पुस्तकाः, लेखाः (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                </div>
+                                <div class="form-group" style="grid-column: 1 / -1;">
+                                    <label class="form-label">पुरस्काराः (Awards & Honors)</label>
+                                    <textarea id="cvAwards" class="form-control" rows="3" placeholder="राष्ट्रीय/प्रादेशिक/संस्था-पुरस्काराः (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                </div>
+                            </div>
+                            
+                            <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-light);">
+                                <button class="btn-primary btn-secondary" onclick="toggleCVEditForm()">रद्दं करोतु (Cancel)</button>
+                                <button class="btn-primary" onclick="saveAcharyaCV()" style="background: var(--success-green);">सुरक्षितं करोतु (Save CV)</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- TAB 2: CONTRIBUTIONS -->
+                    <div id="contribTabContent" class="acharya-profile-tab-panel" style="display: none;">
+                        <!-- Add Contribution Form (Collapsible) -->
+                        <div style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; margin-bottom: 20px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                                <h4 style="color: var(--primary-brand); margin: 0; font-family: 'Playfair Display', serif;">+ नूतनं योगदानम् (Add Contribution)</h4>
+                                <button class="btn-primary btn-secondary" onclick="toggleContribForm()" style="padding: 4px 12px; font-size: 0.85rem;">सङ्कोचयतु (Collapse)</button>
+                            </div>
+                            
+                            <div id="contribFormWrap" style="display: block;">
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                                    <div class="form-group">
+                                        <label class="form-label">दिनाङ्कः (Date) *</label>
+                                        <input type="date" id="contribDate" class="form-control">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">श्रेणी (Category) *</label>
+                                        <select id="contribCategory" class="form-control" required>
+                                            <option value="">-- चिनोतु --</option>
+                                            <option value="institutional">गुरुकुल-सहायः (Institutional)</option>
+                                            <option value="student_initiative">छात्रोपक्रमः (Student Initiative)</option>
+                                            <option value="classroom_innovation">शिक्षण-नूतनप्रविधिः (Classroom Innovation)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label class="form-label">शीर्षकम् (Title) *</label>
+                                        <input type="text" id="contribTitle" class="form-control" placeholder="उदाः नव्य-शिक्षण-पद्धतिः, नूतन-उत्सव-आयोजनम्" required>
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label class="form-label">विवरणम् (Description) *</label>
+                                        <textarea id="contribDescription" class="form-control" rows="3" placeholder="योगदानस्य विस्तृत-विवरणम् लिखतु..." required></textarea>
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label class="form-label">सन्दर्भ-लिङ्कः (Reference Link - Optional)</label>
+                                        <input type="url" id="contribLink" class="form-control" placeholder="https://drive.google.com/... (Google Drive photo/doc link)">
+                                    </div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <button class="btn-primary" onclick="submitContribution()" style="background: var(--secondary-accent);">योगदानं योजयतु (Submit)</button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Contributions List -->
+                        <div id="contribListContainer" style="display: flex; flex-direction: column; gap: 12px;">
+                            <!-- Contributions rendered by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+</div>
+
+<!-- ============================================================
+     MODALS (Existing - preserved)
+     ============================================================ -->
+<div class="modal" id="addNotifModal"><div class="modal-content" style="max-width: 500px;"><h3 style="color: var(--primary-brand); font-size: 1.5rem; margin-top: 0;">सूचनां योजयतु (Public Banner)</h3><textarea id="notifMessage" class="form-control" rows="3" placeholder="संदेश..."></textarea><div style="display:flex; gap:10px; margin-bottom:15px;"><div style="flex:1;"><label class="form-label">प्रारम्भ-दिनम्</label><input type="date" id="notifStartDate" class="form-control"></div><div style="flex:1;"><label class="form-label">अन्तिम-दिनम्</label><input type="date" id="notifEndDate" class="form-control"></div></div><div style="display:flex; gap:10px; margin-bottom:20px;"><div style="flex:1;"><label class="form-label">प्रारम्भ-समयः</label><input type="time" id="notifStartTime" class="form-control"></div><div style="flex:1;"><label class="form-label">अन्तिम-समयः</label><input type="time" id="notifEndTime" class="form-control"></div></div><button id="notifSubmitBtn" class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="submitNotification()">समर्पयतु</button><button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="document.getElementById('addNotifModal').style.display='none'">निरस्यतु</button></div></div>
+
+<div class="modal" id="detailsModal"><div class="modal-content"><h3 style="color: var(--primary-brand); font-size: 1.5rem; margin-top: 0; border-bottom: 2px solid var(--success-green); padding-bottom: 10px;" id="detailSubject"></h3><p style="font-size: 1.1rem; color: var(--text-dark); font-weight: 600; text-align: left;">विवरणम् :</p><p id="detailDescription" style="text-align: left; color: var(--text-muted); line-height: 1.6; white-space: pre-wrap; font-size: 1rem;"></p><p style="font-size: 1.1rem; color: var(--text-dark); font-weight: 600; text-align: left; margin-top: 15px;">उपस्थिताः :</p><p id="detailAttendance" style="text-align: left; color: var(--success-green); font-size: 0.95rem;"></p><button class="btn-primary" style="width: 100%; margin-top: 20px;" onclick="document.getElementById('detailsModal').style.display='none'">पिदधातु</button></div></div>
+
+<div class="modal" id="loginModal"><div class="modal-content"><h3 style="color: var(--primary-brand); font-size: 1.6rem; margin-top: 0;">आचार्य-प्रवेशः</h3><select id="acharyaSelect" class="form-control" style="margin-bottom: 15px;"><option value="">-- आचार्यं चिनोतु --</option></select><input type="password" id="acharyaPin" class="form-control" placeholder="दूरवाणी सङ्ख्या / PIN" style="margin-bottom: 25px; text-align: center;"><button class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="verifyAcharya()">प्रविशतु</button><button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="closeModals()">निरस्यतु</button></div></div>
+
+<div class="modal" id="adminModal"><div class="modal-content"><h3 style="color: var(--primary-brand); font-size: 1.6rem; margin-top: 0;">प्रबन्धक-व्यवस्था</h3><input type="password" id="adminPin" class="form-control" placeholder="****" style="text-align: center; margin-bottom: 25px;"><button class="btn-primary" style="width: 100%; margin: 0 0 10px 0;" onclick="verifyAdmin()">प्रविशतु</button><button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="closeModals()">निरस्यतु</button></div></div>
+
+<div class="modal" id="avalokanamModal"><div class="modal-content" style="max-width: 900px; width: 95%;"><h3 style="color: var(--primary-brand); font-size: 1.8rem; margin-top: 0; font-family: 'Playfair Display', serif;">पाक्षिक-अवलोकनम्</h3><h4 id="avModalPakshaTitle" style="color: var(--secondary-accent); margin-top: 0; border-bottom: 1px dashed #FFCC80; padding-bottom: 10px;"></h4><select id="avClassSelect" class="form-control" style="margin-bottom: 15px; font-weight: 600; border: 2px solid var(--success-green);" onchange="renderAvStudents()"></select><div id="avStudentsContainer" style="overflow-x: auto; margin-bottom: 20px; text-align: left; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 10px; padding: 12px; max-height: 50vh;"></div><button id="avSubmitBtn" class="btn-primary" style="width: 100%; margin: 0 0 10px 0; background: #0288D1;" onclick="submitAvalokanam()">समर्पयतु (Submit Evaluation)</button><button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="document.getElementById('avalokanamModal').style.display='none'">निरस्यतु (Cancel)</button></div></div>
 
 <!-- Charitrya Form Modal -->
 <div class="modal" id="charitryaModal">
     <div class="modal-content" style="max-width: 800px; width: 95%; max-height: 90vh; overflow-y: auto;">
-        <h3 style="color: var(--header-bg); font-size: 1.6rem; margin-top: 0; font-family:'Yatra One', cursive; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">
+        <h3 style="color: var(--primary-brand); font-size: 1.6rem; margin-top: 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 10px;">
             वैयक्तिक-चारित्र्य-अवलोकनम्
         </h3>
-        <div style="background: #E8F5E9; padding: 10px; border-radius: 8px; margin-bottom: 15px; font-weight: bold; color: #1B5E20; display: flex; justify-content: space-between; align-items: center;">
+        <div style="background: #E8F5E9; padding: 12px; border-radius: 10px; margin-bottom: 15px; font-weight: 600; color: #1B5E20; display: flex; justify-content: space-between; align-items: center;">
             <span id="charitryaStudentName" style="font-size: 1.2rem;"></span>
             <span id="draftStatus" style="font-size: 0.85rem; color: #E65100;"></span>
         </div>
@@ -267,59 +983,70 @@
         <input type="hidden" id="charitryaSatra" value="प्रथम-सत्रम्">
         <div id="charitryaQuestionsContainer"></div>
         <button id="charitryaSubmitBtn" class="btn-primary" style="width: 100%; margin: 20px 0 10px 0; background: #0288D1;" onclick="submitCharitrya()">समर्पयतु (Submit Evaluation)</button>
-        <button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="closeCharitryaModal()">निरस्यतु (Close)</button>
+        <button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="closeCharitryaModal()">निरस्यतु (Close)</button>
     </div>
 </div>
 
 <!-- Pareekshe Form Modal -->
 <div class="modal" id="pareeksheModal">
     <div class="modal-content" style="max-width: 800px; width: 95%; max-height: 90vh; overflow-y: auto;">
-        <h3 style="color: #1B5E20; font-family:'Yatra One', cursive; border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">वेद-परीक्षा - <span id="parStudentName"></span></h3>
-        <div style="background:#FFF9C4; padding:10px; border-radius:5px; margin-bottom:15px; border: 1px solid #FBC02D;">
-            <label style="font-weight:bold; color:#F57F17;">भवतः परीक्षक-स्थानं चिनोतु (Select Examiner Slot):</label>
-            <select id="parExaminerSlot" class="form-control" style="margin-top:5px; font-weight:bold;" onchange="loadPareeksheDataForSlot()">
+        <h3 style="color: var(--success-green); font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 10px;">वेद-परीक्षा - <span id="parStudentName"></span></h3>
+        <div style="background: #FFF9C4; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #FBC02D;">
+            <label style="font-weight: 600; color: #F57F17;">भवतः परीक्षक-स्थानं चिनोतु (Select Examiner Slot):</label>
+            <select id="parExaminerSlot" class="form-control" style="margin-top: 8px; font-weight: 600;" onchange="loadPareeksheDataForSlot()">
                 <option value="Examiner 1">परीक्षकः १ (Examiner 1)</option>
                 <option value="Examiner 2">परीक्षकः २ (Examiner 2)</option>
             </select>
         </div>
         <input type="hidden" id="parGana">
         
-        <p style="color:#D32F2F; font-weight:bold; font-size:0.9rem;">* Check the subjects applicable for this student and enter marks.</p>
-        <div id="parSubjectsContainer" style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;"></div>
+        <p style="color: #D32F2F; font-weight: 600; font-size: 0.9rem;">* Check the subjects applicable for this student and enter marks.</p>
+        <div id="parSubjectsContainer" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;"></div>
         
-        <div style="background:#E8F5E9; padding:15px; border-radius:8px; border:1px solid #A5D6A7;">
-            <h4 style="margin-top:0; color:#2E7D32;">सामान्य-विषयौ (Common Mandatory Subjects)</h4>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <label style="font-weight:bold;">अभिव्यक्ति-सामर्थ्यम् (Max 10):</label>
-                <input type="number" id="parAbhivyakti" class="form-control" style="width:100px; margin:0;" max="10" min="0" oninput="calcPareeksheTotal()" value="0">
+        <div style="background: #E8F5E9; padding: 15px; border-radius: 10px; border: 1px solid #A5D6A7;">
+            <h4 style="margin-top: 0; color: #2E7D32;">सामान्य-विषयौ (Common Mandatory Subjects)</h4>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <label style="font-weight: 600;">अभिव्यक्ति-सामर्थ्यम् (Max 10):</label>
+                <input type="number" id="parAbhivyakti" class="form-control" style="width: 100px; margin: 0;" max="10" min="0" oninput="calcPareeksheTotal()" value="0">
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <label style="font-weight:bold;">उच्चारणम् (Max 20):</label>
-                <input type="number" id="parUchcharane" class="form-control" style="width:100px; margin:0;" max="20" min="0" oninput="calcPareeksheTotal()" value="0">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-weight: 600;">उच्चारणम् (Max 20):</label>
+                <input type="number" id="parUchcharane" class="form-control" style="width: 100px; margin: 0;" max="20" min="0" oninput="calcPareeksheTotal()" value="0">
             </div>
         </div>
         
-        <div style="margin-top:20px;">
-            <label style="font-weight:bold; color:#424242;">परीक्षकस्य अभिप्रायः (Remarks / Feedback):</label>
+        <div style="margin-top: 20px;">
+            <label style="font-weight: 600; color: var(--text-dark);">परीक्षकस्य अभिप्रायः (Remarks / Feedback):</label>
             <textarea id="parRemarks" class="form-control" rows="3" placeholder="अत्र लिखतु..."></textarea>
         </div>
         
-        <div style="background:#FFF3E0; padding:15px; margin-top:20px; border-radius:8px; border:1px dashed #FFB74D; text-align:center; font-size:1.2rem; font-weight:bold; color:#E65100;">
+        <div style="background: #FFF8F0; padding: 15px; margin-top: 20px; border-radius: 10px; border: 1px dashed #FFC480; text-align: center; font-size: 1.2rem; font-weight: 600; color: #E65100;">
             Total: <span id="parTotalMarks">0</span> / <span id="parMaxMarks">30</span> <br>
             Percentage: <span id="parPercentage">0</span>%
         </div>
         
-        <button id="parSubmitBtn" class="btn-primary" style="width: 100%; margin: 20px 0 10px 0; background:#0288D1;" onclick="submitPareekshe()">समर्पयतु (Submit Marks)</button>
-        <button class="btn-primary btn-outline" style="width: 100%; margin: 0;" onclick="document.getElementById('pareeksheModal').style.display='none'">निरस्यतु (Close)</button>
+        <button id="parSubmitBtn" class="btn-primary" style="width: 100%; margin: 20px 0 10px 0; background: #0288D1;" onclick="submitPareekshe()">समर्पयतु (Submit Marks)</button>
+        <button class="btn-primary btn-secondary" style="width: 100%; margin: 0;" onclick="document.getElementById('pareeksheModal').style.display='none'">निरस्यतु (Close)</button>
+    </div>
+</div>
+
+<!-- Student 360° Detail Modal -->
+<div class="modal" id="studentDetailModal">
+    <div class="modal-content" style="max-width: 680px; width: 95%; max-height: 90vh; overflow-y: auto;">
+        <div id="studentDetailHeader" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light);">
+            <h3 id="studentDetailTitle" style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0;">छात्र-विवरणम्</h3>
+            <button class="modal-close-btn" onclick="closeStudentDetailModal()" aria-label="Close">✕</button>
+        </div>
+        <div id="studentDetailContent"></div>
     </div>
 </div>
 
 <!-- Pending Acharyas Startup Popup Modal -->
 <div id="pendingAcharyasModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 9999;">
-    <div style="max-width: 520px; width: 94%; max-height: 92vh; overflow-y: auto; border-radius: 10px; padding: 12px 14px; position: relative; background: #fff; box-shadow: 0 5px 20px rgba(0,0,0,0.3);">
-        <button style="position: absolute; top: 6px; right: 10px; background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #666; line-height: 1;" onclick="document.getElementById('pendingAcharyasModal').style.display='none'">&times;</button>
-        <h2 style="color: #1B5E20; text-align: center; margin: 0 0 2px 0; font-family: 'Yatra One', cursive; font-size: 1.1rem;">📢 अद्यतन-पाठोल्लेखः अवशिष्टः</h2>
-        <p style="color: #555; text-align: center; margin: 0 0 10px 0; font-weight: bold; font-size: 0.8rem;">अद्य पाठोल्लेखं कर्तुम् अवशिष्टाः आचार्याः</p>
+    <div style="max-width: 520px; width: 94%; max-height: 92vh; overflow-y: auto; border-radius: 14px; padding: 16px; position: relative; background: white; box-shadow: 0 8px 32px rgba(0,0,0,0.15);">
+        <button style="position: absolute; top: 8px; right: 12px; background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); line-height: 1;" onclick="document.getElementById('pendingAcharyasModal').style.display='none'">✕</button>
+        <h2 style="color: var(--primary-brand); text-align: center; margin: 0 0 4px 0; font-family: 'Playfair Display', serif; font-size: 1.2rem;">📢 अद्यतन-पाठोल्लेखः अवशिष्टः</h2>
+        <p style="color: var(--text-muted); text-align: center; margin: 0 0 12px 0; font-weight: 600; font-size: 0.85rem;">अद्य पाठोल्लेखं कर्तुम् अवशिष्टाः आचार्याः</p>
         <div id="pendingAcharyasList"></div>
     </div>
 </div>

@@ -6,19 +6,589 @@ window.matchStudentNames = function(dbName, uiName) {
     return cleanDb === cleanUi && cleanDb !== "";
 };
 
-let currentLoggedIn = ""; let isAdmin = false; let allSettingsArray = [];
+// ============================================================
+// LOGIN GATEWAY & SESSION MANAGEMENT
+// ============================================================
+const SESSION_KEY = 'vvg_session';
+
+function saveSession(userData) {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+}
+
+function getSession() {
+    try {
+        const data = sessionStorage.getItem(SESSION_KEY);
+        return data ? JSON.parse(data) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function clearSession() {
+    sessionStorage.removeItem(SESSION_KEY);
+}
+
+function restoreSession() {
+    const session = getSession();
+    if (session) {
+        currentLoggedIn = session.name || "";
+        isAdmin = session.role === 'admin' || false;
+        return true;
+    }
+    return false;
+}
+
+function showLoginGateway() {
+    document.getElementById('loginGateway').style.display = 'flex';
+    document.getElementById('appShell').style.display = 'none';
+    // Reset to login tab
+    switchLoginTab('login');
+    // Update login button state based on data loading status
+    updateLoginButtonState();
+}
+
+function hideLoginGateway() {
+    document.getElementById('loginGateway').style.display = 'none';
+    document.getElementById('appShell').style.display = 'flex';
+}
+
+function switchLoginTab(tab) {
+    document.querySelectorAll('.login-tab').forEach(btn => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+    });
+    document.querySelectorAll('.login-tab-panel').forEach(panel => panel.hidden = true);
+    
+    const activeBtn = document.querySelector(`.login-tab[data-tab="${tab}"]`);
+    const activePanel = document.getElementById(`${tab}Tab`);
+    if (activeBtn) {
+        activeBtn.classList.add('active');
+        activeBtn.setAttribute('aria-selected', 'true');
+    }
+    if (activePanel) activePanel.hidden = false;
+}
+
+function getSelectedRole() {
+    const checked = document.querySelector('input[name="role"]:checked');
+    return checked ? checked.value : 'acharya';
+}
+
+function getSelectedCreateRole() {
+    const checked = document.querySelector('input[name="createRole"]:checked');
+    return checked ? checked.value : 'acharya';
+}
+
+function updateRolePillSelection(containerSelector, role) {
+    document.querySelectorAll(`${containerSelector} .role-pill`).forEach(pill => {
+        const input = pill.querySelector('input[type="radio"]');
+        if (input && input.value === role) {
+            input.checked = true;
+        }
+    });
+}
+
+function handleLoginRoleChange() {
+    const role = getSelectedRole();
+    const acharyaAdminFields = document.getElementById('acharyaAdminLoginFields');
+    const parentComingSoon = document.getElementById('parentComingSoon');
+    
+    if (role === 'parent') {
+        if (acharyaAdminFields) acharyaAdminFields.style.display = 'none';
+        if (parentComingSoon) parentComingSoon.style.display = 'block';
+    } else {
+        if (acharyaAdminFields) acharyaAdminFields.style.display = 'block';
+        if (parentComingSoon) parentComingSoon.style.display = 'none';
+    }
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    
+    // Check if data is loaded
+    if (!isDataLoaded) {
+        alert("दत्तांशः आगच्छन् अस्ति... कृपया क्षणम् प्रतीक्षतु। (Data loading... please wait)");
+        return;
+    }
+    
+    const role = getSelectedRole();
+    const username = document.getElementById('loginUsername').value.trim();
+    const pin = document.getElementById('loginPin').value.trim();
+    
+    if (!username) return alert("कृपया यूजरनाम लिखें!");
+    if (!pin) return alert("कृपया पासवर्ड/फोन नंबर लिखें!");
+    
+    const btn = event.target.querySelector('button[type="submit"]');
+    const origText = btn.innerText;
+    btn.innerText = "प्रवेशयतु...";
+    btn.disabled = true;
+    
+    // Normalize entered password (phone number)
+    const normalizedPin = normalizePhone(pin);
+    
+    try {
+        if (role === 'admin') {
+            // Admin login: username must be "admin" (case-insensitive), password from settingsData or default 9999
+            const adminUser = username.toLowerCase().trim();
+            const adminPass = settingsData['AdminPassword'] || '9999';
+            if (adminUser === 'admin' && pin === String(adminPass).trim()) {
+                isAdmin = true;
+                currentLoggedIn = "Admin";
+                saveSession({ name: "Admin", role: 'admin', timestamp: Date.now() });
+                hideLoginGateway();
+                initializeApp();
+            } else {
+                alert("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
+            }
+        } else if (role === 'acharya') {
+            // Acharya login: check Username (case-insensitive) OR exact Sanskrit Name
+            const enteredInput = username.trim();
+            const enteredLower = enteredInput.toLowerCase();
+            const normalizedPin = normalizePhone(pin);
+            
+            // Find matching acharya from raw data
+            const matchedAcharya = acharyasData.find(a => {
+                if (!a.Name) return false;
+                const usernameMatch = String(a.Username || '').trim().toLowerCase() === enteredLower;
+                const nameMatch = String(a.Name || '').trim() === enteredInput;
+                return usernameMatch || nameMatch;
+            });
+            
+            if (matchedAcharya) {
+                const storedPassword = normalizePhone(String(matchedAcharya.Password || "").trim());
+                if (storedPassword === normalizedPin) {
+                    isAdmin = false;
+                    currentLoggedIn = matchedAcharya.Name; // Official Sanskrit name from sheet
+                    saveSession({ name: matchedAcharya.Name, role: 'acharya', timestamp: Date.now() });
+                    hideLoginGateway();
+                    initializeApp();
+                    // Show pending lessons popup after login for this acharya
+                    checkAndShowPendingAcharyasPopup();
+                } else {
+                    alert("असमीचीनः फोन नंबर/पिन!");
+                }
+            } else {
+                alert("यूजरनाम/नाम न लब्धः (Username or Sanskrit name not found)!");
+            }
+        } else if (role === 'parent') {
+            // Parent login - for now just allow with any PIN (future: verify against student data)
+            isAdmin = false;
+            currentLoggedIn = username;
+            saveSession({ name: username, role: 'parent', timestamp: Date.now() });
+            hideLoginGateway();
+            initializeApp();
+        }
+    } catch (e) {
+        console.error("Login error:", e);
+        // Don't show alert for non-critical post-login errors - login may have succeeded
+        // alert("दोषः जातः!");
+    } finally {
+        btn.innerText = origText;
+        btn.disabled = false;
+    }
+}
+
+async function handleCreateProfile(event) {
+    event.preventDefault();
+    const name = document.getElementById('createName').value.trim();
+    const role = getSelectedCreateRole();
+    const phone = document.getElementById('createPhone').value.trim();
+    const pin = document.getElementById('createPin').value.trim();
+    
+    if (!name) return alert("कृपया पूर्ण नाम लिखें!");
+    if (!phone || phone.length !== 10) return alert("कृपया १० अंकों की दूरभाष सङ्ख्या लिखें!");
+    if (!pin || pin.length !== 4) return alert("कृपया ४ अंकों का पिन सेट करें!");
+    
+    const btn = event.target.querySelector('button[type="submit"]');
+    const origText = btn.innerText;
+    btn.innerText = "निर्मीयते...";
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'createProfileRequest');
+        formData.append('name', name);
+        formData.append('role', role);
+        formData.append('phone', phone);
+        formData.append('pin', pin);
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: formData });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            alert("प्रोफैल् अनुरोधं समर्पितम्! प्रशासकस्य अनुमोदनानन्तरम् प्रवेशं भविष्यति।\n(Profile request submitted! Access will be granted after admin approval.)");
+            document.getElementById('createProfileForm').reset();
+            switchLoginTab('login');
+        } else {
+            alert("दोषः: " + (result.message || "Unknown error"));
+        }
+    } catch (e) {
+        console.error("Create profile error:", e);
+        alert("दोषः जातः! सर्वरसंयोगं परीक्षतु।");
+    } finally {
+        btn.innerText = origText;
+        btn.disabled = false;
+    }
+}
+
+function initializeApp() {
+    // Update user displays
+    const displayName = currentLoggedIn || "आचार्यः";
+    const roleLabel = isAdmin ? "Admin" : "Acharya";
+    
+    document.getElementById('sidebarUserName').textContent = displayName;
+    document.getElementById('sidebarUserRole').textContent = roleLabel;
+    document.getElementById('sidebarUserAvatar').textContent = displayName.charAt(0);
+    document.getElementById('mobileUserName').textContent = displayName;
+    document.getElementById('mobileUserAvatar').textContent = displayName.charAt(0);
+    document.getElementById('dropdownUserName').textContent = displayName;
+    document.getElementById('dropdownUserRole').textContent = roleLabel;
+    
+    // Show/hide admin link in more menu
+    document.getElementById('moreAdminLink').style.display = isAdmin ? 'flex' : 'none';
+    
+    // Show/hide Admin Hub sidebar button (Admin only)
+    const adminHubBtn = document.getElementById('navAdminHubBtn');
+    if (adminHubBtn) adminHubBtn.style.display = isAdmin ? 'flex' : 'none';
+    
+    // Initialize UI
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStrForHeader = getSanskritDayAndDate(todayStr);
+    
+    const firstDay = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+    if (document.getElementById('advFilterFrom')) document.getElementById('advFilterFrom').value = firstDay;
+    if (document.getElementById('advFilterTo')) document.getElementById('advFilterTo').value = todayStr;
+    if (document.getElementById('notifStartDate')) document.getElementById('notifStartDate').value = todayStr;
+    if (document.getElementById('notifEndDate')) document.getElementById('notifEndDate').value = todayStr;
+    
+    const dateInputObj = document.getElementById('dateInput');
+    if (dateInputObj) {
+        dateInputObj.value = todayStr;
+        dateInputObj.setAttribute('readonly', 'true');
+    }
+    
+    populateAcharyaDropdowns();
+    setupPareeksheDropdown();
+    updateTodayView();
+    displayActiveNotifications();
+    checkAndShowAvalokanamBanner();
+    
+    // Initialize notices data if empty (pre-seed with welcome notice)
+    const notices = getNoticesData();
+    if (notices.length === 0) {
+        const welcomeNotice = {
+            id: 'notice_welcome',
+            title: 'वेदविज्ञानगुरुकुलम् पोर्टले स्वागतम्',
+            category: 'general',
+            date: new Date().toISOString().split('T')[0],
+            description: 'पाठोल्लेख-प्रणाल्यां स्वागतम्। अत्र सर्वाः आधिकारिकाः सूचनाः, अनध्यायाः, परीक्षाः च द्रष्टव्याः सन्ति।',
+            createdAt: new Date().toISOString()
+        };
+        saveNoticesData([welcomeNotice]);
+    }
+    
+    // Render latest notice banner on dashboard
+    renderLatestNoticeBanner();
+    
+    // Show appropriate view based on login state
+    if (currentLoggedIn && !isAdmin) {
+        hideLoginGateway();
+        showSection('entryFormSection');
+        document.getElementById('loggedInAcharya').innerText = "स्वागतम्, " + getVocative(currentLoggedIn);
+        switchEntryTab('classes');
+        populateClassDropdown(currentLoggedIn, todayStr);
+        renderAcharyaMessages();
+        checkFormHolidayState();
+        checkAndShowAvalokanamBanner();
+        checkAvalokanamVisibility();
+    } else if (isAdmin) {
+        hideLoginGateway();
+        showSection('adminPanelView');
+        resetAdvancedFilters();
+        populateCMSDropdowns();
+        updateAdminAvalokanamUI();
+    } else {
+        // No valid session - ensure login gateway is shown
+        showLoginGateway();
+        showSection('dashboard');
+    }
+}
+
+function logout() {
+    currentLoggedIn = "";
+    isAdmin = false;
+    clearSession();
+    document.getElementById('descriptionInput').value = "";
+    document.getElementById('attendanceSection').style.display = "none";
+    const mbox = document.getElementById('acharyaMessageContainer');
+    if (mbox) mbox.innerHTML = "";
+    // Hide Admin Hub sidebar button
+    const adminHubBtn = document.getElementById('navAdminHubBtn');
+    if (adminHubBtn) adminHubBtn.style.display = 'none';
+    closeModals();
+    showLoginGateway();
+}
+
+// ============================================================
+// TOAST NOTIFICATIONS
+// ============================================================
+function showToast(message, type = 'success') {
+    let container = document.getElementById('toastContainer');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toastContainer';
+        document.body.appendChild(container);
+    }
+    
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    
+    // Auto-remove after 2.5 seconds
+    setTimeout(() => {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 300);
+    }, 2500);
+}
+
+let currentLoggedIn = "";
+let isAdmin = false;
+let allSettingsArray = [];
 let hasShownPendingPopup = false;
-// Unified Data Variables
-let currentReportDataset = []; let currentReportColumns = []; let currentReportTitleStr = ""; let currentActiveFiltersArr = [];
-let charitryaData = [];
-let pareeksheData = [];
+let isDataLoaded = false;
+// Acharya username map: lowercase username -> { sanskritName, password }
+let acharyaUsernameMap = {};
+// Raw acharyas data from Google Sheets for login verification
+let acharyasData = [];
+// Acharya CV & Contributions data
+let acharyaCVData = [];
+let acharyaContributionsData = [];
+
+// Normalize phone: keep only digits, take last 10
+function normalizePhone(val) {
+  return String(val || '').replace(/\D/g, '').slice(-10);
+}
 
 window.onload = function() {
+    // Check for existing session
+    if (restoreSession()) {
+        // Session exists, initialize app directly
+        fetchDataFromGoogleSheets().then(() => {
+            initializeApp();
+        }).catch(err => {
+            console.error("Data fetch error:", err);
+            showLoginGateway();
+        });
+    } else {
+        // No session, show login gateway
+        showLoginGateway();
+        // Still fetch data in background for dropdowns etc, then initialize app UI
+        fetchDataFromGoogleSheets().then(() => {
+            // Initialize UI components but stay on login gateway
+            populateAcharyaDropdowns();
+            setupPareeksheDropdown();
+            updateTodayView();
+            displayActiveNotifications();
+            checkAndShowAvalokanamBanner();
+            updateLoginButtonState();
+            renderLatestNoticeBanner();
+        }).catch(err => {
+            console.error("Background fetch error:", err);
+            updateLoginButtonState();
+        });
+    }
+    
+    // Setup login form handlers
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+        loginForm.addEventListener('submit', handleLogin);
+    }
+    
+    const createForm = document.getElementById('createProfileForm');
+    if (createForm) {
+        createForm.addEventListener('submit', handleCreateProfile);
+    }
+    
+    // Login tab switching
+    document.querySelectorAll('.login-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchLoginTab(btn.dataset.tab));
+    });
+    
+    // Role selection change handler (Parent portal coming soon)
+    document.querySelectorAll('input[name="role"]').forEach(radio => {
+        radio.addEventListener('change', handleLoginRoleChange);
+    });
+    
+    // Setup date input change handler
+    const dateInputObj = document.getElementById('dateInput');
+    if (dateInputObj) {
+        dateInputObj.addEventListener('change', function() {
+            checkFormHolidayState();
+            const dateStr = this.value;
+            if (isAdmin) {
+                populateAdminClassDropdown(dateStr);
+            } else if (currentLoggedIn) {
+                populateClassDropdown(currentLoggedIn, dateStr);
+            }
+            handleClassSelection();
+            switchEntryTab('classes');
+        });
+    }
+    
+    // Sidebar navigation
+    document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            const section = item.dataset.section;
+            if (section) {
+                showSection(section);
+                // Update active state
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+                // Update bottom nav
+                document.querySelectorAll('.bottom-nav-item').forEach(bn => {
+                    bn.classList.toggle('active', bn.dataset.section === section);
+                });
+                // Close more menu if open
+                document.getElementById('moreMenu').hidden = true;
+                document.getElementById('moreMenuToggle').classList.remove('active');
+                // Close sidebar on mobile
+                closeSidebar();
+            }
+        });
+    });
+    
+    // Sidebar toggle (hamburger menu)
+    const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    if (sidebarToggleBtn) {
+        sidebarToggleBtn.addEventListener('click', toggleSidebar);
+    }
+    if (sidebarBackdrop) {
+        sidebarBackdrop.addEventListener('click', closeSidebar);
+    }
+    
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        const btn = document.getElementById('sidebarToggleBtn');
+        if (!sidebar || !backdrop) return;
+        
+        const isOpen = sidebar.classList.toggle('open');
+        backdrop.hidden = !isOpen;
+        if (isOpen) {
+            setTimeout(() => backdrop.classList.add('visible'), 10);
+        } else {
+            backdrop.classList.remove('visible');
+        }
+        if (btn) {
+            btn.setAttribute('aria-expanded', isOpen);
+        }
+    }
+    
+    function closeSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        const btn = document.getElementById('sidebarToggleBtn');
+        if (sidebar) sidebar.classList.remove('open');
+        if (backdrop) {
+            backdrop.classList.remove('visible');
+            setTimeout(() => backdrop.hidden = true, 300);
+        }
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    
+    // Bottom navigation
+    document.querySelectorAll('.bottom-nav-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            const section = item.dataset.section;
+            if (section && section !== 'moreMenu') {
+                showSection(section);
+                // Update active state
+                document.querySelectorAll('.bottom-nav-item').forEach(bn => bn.classList.remove('active'));
+                item.classList.add('active');
+                // Update sidebar
+                document.querySelectorAll('.nav-item').forEach(nav => {
+                    nav.classList.toggle('active', nav.dataset.section === section);
+                });
+            } else if (section === 'moreMenu') {
+                toggleMoreMenu();
+            }
+        });
+    });
+    
+    // More menu toggle
+    document.getElementById('moreMenuToggle')?.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleMoreMenu();
+    });
+    
+    document.getElementById('moreMenuClose')?.addEventListener('click', () => {
+        document.getElementById('moreMenu').hidden = true;
+        document.getElementById('moreMenuToggle').classList.remove('active');
+    });
+    
+    document.getElementById('moreMenu')?.querySelector('.more-menu-backdrop')?.addEventListener('click', () => {
+        document.getElementById('moreMenu').hidden = true;
+        document.getElementById('moreMenuToggle').classList.remove('active');
+    });
+    
+    // More menu items
+    document.querySelectorAll('.more-menu-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            const section = item.dataset.section;
+            if (section) {
+                showSection(section);
+                document.querySelectorAll('.nav-item').forEach(nav => {
+                    nav.classList.toggle('active', nav.dataset.section === section);
+                });
+                document.querySelectorAll('.bottom-nav-item').forEach(bn => {
+                    bn.classList.toggle('active', bn.dataset.section === section);
+                });
+                document.getElementById('moreMenu').hidden = true;
+                document.getElementById('moreMenuToggle').classList.remove('active');
+            }
+        });
+    });
+    
+    // Mobile user dropdown
+    document.getElementById('mobileUserBtn')?.addEventListener('click', () => {
+        const dropdown = document.getElementById('mobileUserDropdown');
+        const expanded = dropdown.hidden;
+        dropdown.hidden = !expanded;
+        document.getElementById('mobileUserBtn').setAttribute('aria-expanded', expanded);
+    });
+    
+    // Close dropdown on outside click
+    document.addEventListener('click', (e) => {
+        const menu = document.getElementById('mobileUserMenu');
+        const dropdown = document.getElementById('mobileUserDropdown');
+        if (menu && dropdown && !menu.contains(e.target)) {
+            dropdown.hidden = true;
+            document.getElementById('mobileUserBtn').setAttribute('aria-expanded', 'false');
+        }
+    });
+    
+    // Mobile logout
+    document.getElementById('mobileLogoutBtn')?.addEventListener('click', logout);
+    
+    // Sidebar logout
+    document.getElementById('sidebarLogout')?.addEventListener('click', logout);
+};
+
+function toggleMoreMenu() {
+    const menu = document.getElementById('moreMenu');
+    const toggle = document.getElementById('moreMenuToggle');
+    const isHidden = menu.hidden;
+    menu.hidden = !isHidden;
+    toggle.classList.toggle('active', !isHidden);
+}
+
+function fetchDataFromGoogleSheets() {
     try {
         const today = new Date(); 
-        const todayStrForHeader = getSanskritDayAndDate(today.toISOString().split('T')[0]);
-        const headerDateElem = document.getElementById('headerTodayDate');
-        if(headerDateElem) { headerDateElem.innerText = `अद्यतन-दिनाङ्कः: ${todayStrForHeader}`; }
         
         const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
         if(document.getElementById('advFilterFrom')) document.getElementById('advFilterFrom').value = firstDay; 
@@ -65,45 +635,109 @@ function setupDailyReminder() {
 }
 
 function fetchDataFromGoogleSheets() {
-    const cacheBuster = GOOGLE_SCRIPT_URL + (GOOGLE_SCRIPT_URL.includes('?') ? '&' : '?') + 't=' + new Date().getTime();
-    fetch(cacheBuster).then(res => res.json()).then(data => {
-        fetchedLogs = data.logs || []; fetchedLogs.forEach(log => { log.normalizedDate = normalizeSheetDate(log['दिनाङ्कः (Date)']); });
-        fetchedNotifications = data.notifications || [];
-        studentsData = (data.students || []).map(s => ({name: s.Name, vibhaga: s.Vibhaga, gana: s.Gana, vedapatha: s.Vedapatha, rowIdx: s.rowIdx}));
-        acharyaPasswords = {}; vedaAcharyaMapping = {};
-        (data.acharyas || []).forEach(a => { if(!a.Name) return; acharyaPasswords[a.Name] = a.Password; if(a.Vedapatha_Mapping && a.Vedapatha_Mapping !== "-") vedaAcharyaMapping[a.Name] = a.Vedapatha_Mapping; });
-        timetableData = {};
-        (data.timetable || []).forEach(t => { if(!t.Acharya) return; if(!timetableData[t.Acharya]) timetableData[t.Acharya] = []; timetableData[t.Acharya].push({gana: t.Gana || "", time: t.Time || "", subject: t.Subject || "", vibhaga: t.Vibhaga || "", rowIdx: t.rowIdx}); });
-        holidaysData = data.holidays || []; holidaysData.forEach(h => { h.normalizedDate = normalizeSheetDate(h.Date); });
-        messagesData = data.messages || []; avalokanamData = data.avalokanam || []; charitryaData = data.charitrya || []; pareeksheData = data.veda_pareekshe || [];
-        allSettingsArray = data.settings || [];
-        settingsData = {}; (data.settings || []).forEach(row => { if(row.Category) settingsData[row.Category] = row.Value; });
-        
-        checkAvalokanamVisibility();
-        
-        populateAcharyaDropdowns(); 
-        setupPareeksheDropdown();
-        updateTodayView(); 
-        displayActiveNotifications();
-        checkAndShowAvalokanamBanner();
-        
-        checkAndShowPendingAcharyasPopup();
-        
-        if(currentLoggedIn && document.getElementById('entryFormSection').style.display === 'block') { 
-            populateClassDropdown(currentLoggedIn, document.getElementById('dateInput').value); 
-            renderAcharyaMessages(); 
-            checkAndShowAvalokanamBanner();
-            switchEntryTab('classes'); 
-        }
-        if(isAdmin && document.getElementById('adminPanelView').style.display === 'block') { 
-            populateCMSDropdowns(); 
-            updateAdminAvalokanamUI(); 
-        }
-    }).catch(err => {
-        console.error(err); 
-        const errBox = document.getElementById('todayDataContainer'); 
-        if(errBox) errBox.innerHTML = "<div class='log-desc' style='color:red; text-align:center; padding:20px;'>दत्तांश-प्राप्तौ दोषः जातः। (Network Error)</div>";
+    return new Promise((resolve, reject) => {
+        const cacheBuster = GOOGLE_SCRIPT_URL + (GOOGLE_SCRIPT_URL.includes('?') ? '&' : '?') + 't=' + new Date().getTime();
+        fetch(cacheBuster).then(res => res.json()).then(data => {
+            fetchedLogs = data.logs || []; fetchedLogs.forEach(log => { log.normalizedDate = normalizeSheetDate(log['दिनाङ्कः (Date)']); });
+            fetchedNotifications = data.notifications || [];
+            studentsData = (data.students || []).map(s => ({name: s.Name, vibhaga: s.Vibhaga, gana: s.Gana, vedapatha: s.Vedapatha, rowIdx: s.rowIdx}));
+            acharyaPasswords = {}; vedaAcharyaMapping = {}; acharyaUsernameMap = {}; acharyasData = [];
+            
+            (data.acharyas || []).forEach(a => { 
+                if(!a.Name) return; 
+                const rawPassword = String(a.Password || "").trim();
+                const normalizedPassword = normalizePhone(rawPassword);
+                acharyaPasswords[a.Name] = rawPassword;
+                if(a.Vedapatha_Mapping && a.Vedapatha_Mapping !== "-") vedaAcharyaMapping[a.Name] = a.Vedapatha_Mapping;
+                // Store raw data for login verification
+                acharyasData.push(a);
+                // Build username map: use Username column if available, also allow login by Sanskrit Name
+                const usernameKey = (a.Username || "").toString().toLowerCase().trim();
+                const nameKey = a.Name.toString().trim();
+                if (usernameKey) {
+                    acharyaUsernameMap[usernameKey] = { 
+                        sanskritName: a.Name, 
+                        password: normalizedPassword 
+                    };
+                }
+                // Also allow login by exact Sanskrit name (lowercased for map lookup)
+                if (nameKey) {
+                    acharyaUsernameMap[nameKey.toLowerCase()] = { 
+                        sanskritName: a.Name, 
+                        password: normalizedPassword 
+                    };
+                }
+            });
+            
+            timetableData = {};
+            (data.timetable || []).forEach(t => { if(!t.Acharya) return; if(!timetableData[t.Acharya]) timetableData[t.Acharya] = []; timetableData[t.Acharya].push({gana: t.Gana || "", time: t.Time || "", subject: t.Subject || "", vibhaga: t.Vibhaga || "", rowIdx: t.rowIdx}); });
+            holidaysData = data.holidays || []; holidaysData.forEach(h => { h.normalizedDate = normalizeSheetDate(h.Date); });
+            messagesData = data.messages || []; avalokanamData = data.avalokanam || []; charitryaData = data.charitrya || []; pareeksheData = data.veda_pareekshe || [];
+            allSettingsArray = data.settings || [];
+            settingsData = {}; (data.settings || []).forEach(row => { if(row.Category) settingsData[row.Category] = row.Value; });
+            
+            // Parse Notices from Google Sheets
+            if (Array.isArray(data.notices)) {
+                const notices = data.notices.map(r => ({
+                    id: r.ID || r.id || 'notice_' + Date.now(),
+                    title: r.Title || r.title || '',
+                    category: r.Category || r.category || 'general',
+                    date: r.Date || r.date || '',
+                    description: r.Description || r.description || ''
+                }));
+                saveNoticesData(notices);
+            }
+            
+            // Parse Syllabus from Google Sheets
+            if (Array.isArray(data.syllabus)) {
+                const syllabusData = {};
+                data.syllabus.forEach(r => {
+                    const subjectKey = r.SubjectKey || r.subjectKey;
+                    if (!subjectKey) return;
+                    if (!syllabusData[subjectKey]) syllabusData[subjectKey] = [];
+                    syllabusData[subjectKey].push({
+                        id: r.ID || r.id || `${subjectKey}__${SEMESTER_PAKSHAS.indexOf(r.Paksha || r.paksha)}`,
+                        paksha: r.Paksha || r.paksha || '',
+                        topic: r.Topic || r.topic || '',
+                        completed: String(r.Completed || r.completed || '').toLowerCase() === 'true'
+                    });
+                });
+                // Ensure each subject's pakshas are sorted by SEMESTER_PAKSHAS order
+                Object.keys(syllabusData).forEach(key => {
+                    syllabusData[key].sort((a, b) => SEMESTER_PAKSHAS.indexOf(a.paksha) - SEMESTER_PAKSHAS.indexOf(b.paksha));
+                });
+                saveSyllabusData(syllabusData);
+            }
+            
+            // Parse Acharya CV & Contributions data
+            acharyaCVData = data.acharya_cv || [];
+            acharyaContributionsData = data.acharya_contributions || [];
+            
+            isDataLoaded = true;
+            updateLoginButtonState();
+            renderLatestNoticeBanner();
+            // Refresh UI if those views are currently open
+            if (document.getElementById('noticeBoardView')?.style.display !== 'none') renderNoticeBoard();
+            if (document.getElementById('syllabusView')?.style.display !== 'none') renderSyllabusTracker();
+            resolve();
+        }).catch(err => {
+            console.error(err);
+            const errBox = document.getElementById('todayDataContainer');
+            if(errBox) errBox.innerHTML = "<div class='log-desc' style='color:red; text-align:center; padding:20px;'>दत्तांश-प्राप्तौ दोषः जातः। (Network Error)</div>";
+            isDataLoaded = true;
+            updateLoginButtonState();
+            renderLatestNoticeBanner();
+            reject(err);
+        });
     });
+}
+
+function updateLoginButtonState() {
+    const loginBtn = document.querySelector('#loginForm button[type="submit"]');
+    if (loginBtn) {
+        loginBtn.disabled = !isDataLoaded;
+        loginBtn.innerText = isDataLoaded ? 'प्रवेशः (Login)' : 'आगम्यते... (Loading)';
+    }
 }
 
 function populateAcharyaDropdowns() { const selectModal = document.getElementById('acharyaSelect'); if(!selectModal) return; let htmlStr = '<option value="">-- आचार्यं चिनोतु --</option>'; for(let ach in acharyaPasswords) { htmlStr += `<option value="${ach}">${ach}</option>`; } selectModal.innerHTML = htmlStr; }
@@ -113,6 +747,35 @@ function displayActiveNotifications() {
     let activeNotifs = fetchedNotifications.filter(n => { if (!n['StartDate'] || !n['EndDate']) return false; let sd = normalizeSheetDate(n['StartDate']); let ed = normalizeSheetDate(n['EndDate']); if (todayStr >= sd && todayStr <= ed) { try { if (n['StartTime'] && n['EndTime'] && String(n['StartTime']).includes(':') && String(n['EndTime']).includes(':')) { let stStr = String(n['StartTime']); let etStr = String(n['EndTime']); let st = stStr.includes('T') ? stStr.split('T')[1].slice(0,5) : stStr.slice(0,5); let et = etStr.includes('T') ? etStr.split('T')[1].slice(0,5) : etStr.slice(0,5); if (todayStr === sd && currentTime < st) return false; if (todayStr === ed && currentTime > et) return false; } } catch(e) {} return true; } return false; });
     const banner = document.getElementById('notificationBanner'); const marquee = document.getElementById('notificationText'); if(!banner || !marquee) return;
     if (activeNotifs.length > 0) { marquee.innerHTML = activeNotifs.map(n => `<span class="notif-item"><span class="notif-author">📢 ${n['Acharya']} :</span> ${n['Message']}</span>`).join(" &nbsp; | &nbsp; "); banner.style.display = "block"; } else { banner.style.display = "none"; }
+}
+ 
+// Render Acharya messages from admin
+function renderAcharyaMessages() {
+    const container = document.getElementById('acharyaMessageContainer');
+    if (!container) return;
+    
+    const acharyaMessages = messagesData.filter(m => {
+        const target = m.Acharya || m.acharya || m.targetAcharya;
+        return target && target.toLowerCase().trim() === currentLoggedIn.toLowerCase().trim();
+    });
+    
+    if (acharyaMessages.length === 0) {
+        container.innerHTML = "";
+        return;
+    }
+    
+    container.innerHTML = acharyaMessages.map(m => {
+        const expiry = m.Expiry || m.expiry || m.ExpiryDate || m.expiryDate;
+        const isExpired = expiry && new Date(expiry) < new Date();
+        return `
+            <div class="message-box" style="background: ${isExpired ? '#FFFDE7' : '#E3F2FD'}; border-left-color: ${isExpired ? '#FBC02D' : '#1976D2'};">
+                <h4 style="color: ${isExpired ? '#B76E00' : '#1565C0'}; margin: 0 0 10px 0; font-family: 'Playfair Display', serif; font-size: 1.1rem;">
+                    ${isExpired ? '⚠️ कालातीतम् (Expired): ' : '📩 '} ${m.Message || m.message || m.Content || m.content}
+                </h4>
+                ${expiry ? `<p style="margin: 0; font-size: 0.85rem; color: var(--text-muted);">कालमर्यादा (Expires): ${getSanskritDayAndDate(expiry)}</p>` : ''}
+            </div>
+        `;
+    }).join('');
 }
 
 function checkAndShowPendingAcharyasPopup() {
@@ -168,99 +831,1666 @@ function checkAndShowPendingAcharyasPopup() {
 // ----------------------------------------------------
 function showSection(sectionId) {
     document.querySelectorAll('.view-section').forEach(sec => sec.style.display = 'none');
-    document.querySelectorAll('.btn-tab').forEach(btn => btn.classList.remove('active'));
     
     const targetSec = document.getElementById(sectionId);
     if(targetSec) targetSec.style.display = 'block';
     
-    if (sectionId === 'dashboard') {
-        const dBtn = document.getElementById('btn-dashboard');
-        if(dBtn) dBtn.classList.add('active');
-    } else if (sectionId === 'pradarshini') {
-        const pBtn = document.getElementById('btn-pradarshini');
-        if(pBtn) pBtn.classList.add('active');
+    // Update active states for sidebar and bottom nav
+    document.querySelectorAll('.nav-item').forEach(nav => {
+        nav.classList.toggle('active', nav.dataset.section === sectionId);
+    });
+    document.querySelectorAll('.bottom-nav-item').forEach(bn => {
+        bn.classList.toggle('active', bn.dataset.section === sectionId);
+    });
+    
+    if (sectionId === 'pradarshini') {
         generatePradarshiniBoard();
     } else if (sectionId === 'satraView') {
-        document.getElementById('btn-satra').classList.add('active');
-        if(isAdmin) {
-            document.getElementById('satraAdminView').style.display = 'block';
-            document.getElementById('satraAcharyaView').style.display = 'none';
-        } else {
-            document.getElementById('satraAcharyaView').style.display = 'block';
-            document.getElementById('satraAdminView').style.display = 'none';
-            populateGanacharyaDropdown();
-        }
+        // Legacy redirect to unified satravalokanam
+        showSection('satravalokanamView');
     } else if (sectionId === 'pareeksheView') {
-        document.getElementById('btn-pareekshe').classList.add('active');
-        if (typeof isAdmin !== 'undefined' && isAdmin === true) {
-            document.getElementById('pareeksheAdminView').style.display = 'block';
-            document.getElementById('pareeksheAcharyaView').style.display = 'none';
-        } else {
-            document.getElementById('pareeksheAcharyaView').style.display = 'block';
-            document.getElementById('pareeksheAdminView').style.display = 'none';
-            setupPareeksheDropdown();
-        }
+        // Legacy redirect to unified exam dept
+        showSection('examDeptView');
     } else if (sectionId === 'reportCardsView') {
-        const rcBtn = document.getElementById('btn-reportcards');
-        if(rcBtn) rcBtn.classList.add('active');
-        const sel = document.getElementById('reportCardsGanaSelect');
-        if(sel) sel.value = "";
-        const cont = document.getElementById('reportCardsListContainer');
-        if(cont) cont.innerHTML = "";
+        // Legacy redirect to unified satravalokanam
+        showSection('satravalokanamView');
+    } else if (sectionId === 'avalokanam') {
+        // Legacy redirect
+        showSection('satravalokanamView');
+    } else if (sectionId === 'studentProfileView') {
+        renderStudentsDirectory();
+    } else if (sectionId === 'attendanceView') {
+        // Initialize month picker to current month
+        const monthPicker = document.getElementById('attMonthPicker');
+        if (monthPicker && !monthPicker.value) {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            monthPicker.value = `${yyyy}-${mm}`;
+        }
+        renderAttendanceMatrix();
+    } else if (sectionId === 'syllabusView') {
+        populateSyllabusFilters();
+        renderSyllabusTracker();
+    } else if (sectionId === 'noticeBoardView') {
+        const addBtn = document.getElementById('addNoticeBtn');
+        if (addBtn) addBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+        renderNoticeBoard();
+    } else if (sectionId === 'adminHubView') {
+        if (!isAdmin) {
+            showSection('dashboard');
+            return;
+        }
+        // Show Admin Hub sidebar button
+        const adminHubBtn = document.getElementById('navAdminHubBtn');
+        if (adminHubBtn) adminHubBtn.style.display = 'flex';
+        // Default to paksha report sub-tab
+        switchAdminHubSubTab('pakshaReport');
+        renderPakshaReport();
+    } else if (sectionId === 'satravalokanamView') {
+        renderSatravalokanamStep1();
+    } else if (sectionId === 'examDeptView') {
+        renderExamDeptLevel1();
+    } else if (sectionId === 'acharyaProfileView') {
+        initAcharyaProfileView();
     }
 }
 
-function goToDashboard() { 
-    const m = document.getElementById('mainTabs'); 
-    if(m) m.style.display = 'flex'; 
-    showSection('dashboard'); 
+function goToDashboard() {
+    showSection('dashboard');
 }
 
-function openLoginModal() { 
-    if (currentLoggedIn) { 
-        showSection('entryFormSection'); 
+// ============================================================
+// STUDENT 360° PROFILE MODULE
+// ============================================================
+
+function renderStudentsDirectory() {
+    const ganaFilter = document.getElementById('studentFilterGana')?.value || '';
+    const searchText = document.getElementById('studentSearchInput')?.value?.toLowerCase().trim() || '';
+    const container = document.getElementById('studentsGridContainer');
+    if (!container) return;
+
+    let filteredStudents = studentsData;
+    
+    if (ganaFilter) {
+        filteredStudents = filteredStudents.filter(s => s.gana === ganaFilter);
+    }
+    if (searchText) {
+        filteredStudents = filteredStudents.filter(s => 
+            s.name.toLowerCase().includes(searchText) ||
+            (s.vedapatha && s.vedapatha.toLowerCase().includes(searchText))
+        );
+    }
+
+    if (filteredStudents.length === 0) {
+        container.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+                <div style="font-size: 3rem; margin-bottom: 16px;">🎓</div>
+                <p style="font-size: 1.1rem;">कोऽपि छात्रः न लब्धः (No students found)</p>
+                <p style="font-size: 0.9rem; margin-top: 8px;">फिल्टर परिवर्तयतु वा नामम् अन्वेषयतु।</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = filteredStudents.map(student => {
+        const attendancePct = calculateStudentAttendance(student.name, student.gana, student.vedapatha);
+        const attendanceClass = attendancePct === null ? 'attendance-na' : 
+            attendancePct >= 75 ? 'attendance-good' : attendancePct >= 50 ? 'attendance-warn' : 'attendance-poor';
+        const attendanceLabel = attendancePct === null ? 'N/A' : `${attendancePct}%`;
+        
+        return `
+            <div class="student-card" onclick="openStudent360('${escapeQuotes(student.name)}')" style="cursor: pointer;">
+                <div class="student-card-header">
+                    <div>
+                        <h4 style="margin: 0 0 4px 0; color: var(--primary-brand); font-family: 'Playfair Display', serif;">${student.name}</h4>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <span class="badge badge-gana">${student.gana || '—'}</span>
+                            ${student.vedapatha ? `<span class="badge badge-vedapatha">${student.vedapatha}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="student-attendance ${attendanceClass}" style="font-weight: 600; font-size: 1.1rem;">
+                        ${attendanceLabel}
+                    </div>
+                </div>
+                <div class="student-card-footer" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: var(--text-muted);">
+                    <span>विभागः: ${student.vibhaga || '—'}</span>
+                    <span style="color: var(--secondary-accent); font-weight: 600;">क्लिक कुर्वन्तु ▸</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function calculateStudentAttendance(studentName, gana, vedapatha) {
+    // Find logs where this student's Gana or Vedapatha matches and attendance was recorded
+    let totalExpected = 0;
+    let totalPresent = 0;
+    
+    fetchedLogs.forEach(log => {
+        // Check if this log is for a class this student would attend
+        const logGana = log['गणः (Class/Gana)'] || '';
+        const logSubject = log['विषयः (Subject)'] || '';
+        
+        let isExpected = false;
+        
+        // Check by Gana match (including split ganas like "तपः + तेजः")
+        if (gana && logGana.includes(gana)) {
+            isExpected = true;
+        }
+        // Check by Vedapatha match (for Veda classes)
+        if (!isExpected && vedapatha && logSubject.includes(vedapatha)) {
+            isExpected = true;
+        }
+        
+        if (isExpected) {
+            totalExpected++;
+            const presentList = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+            if (presentList.includes(studentName.toLowerCase())) {
+                totalPresent++;
+            }
+        }
+    });
+    
+    if (totalExpected === 0) return null;
+    return Math.round((totalPresent / totalExpected) * 100);
+}
+
+function openStudent360(studentName) {
+    const student = studentsData.find(s => window.matchStudentNames(s.name, studentName));
+    if (!student) {
+        alert("छात्रः न लब्धः (Student not found)");
+        return;
+    }
+
+    const attendancePct = calculateStudentAttendance(student.name, student.gana, student.vedapatha);
+    const attendanceClass = attendancePct === null ? 'attendance-na' : 
+        attendancePct >= 75 ? 'attendance-good' : attendancePct >= 50 ? 'attendance-warn' : 'attendance-poor';
+    const attendanceLabel = attendancePct === null ? 'N/A (कोऽपि पाठः न लब्धः)' : `${attendancePct}%`;
+
+    // Get Avalokanam evaluations for this student
+    const avalokanamRecords = avalokanamData.filter(a => 
+        window.matchStudentNames(a.Student || a.student || a.StudentName, student.name)
+    );
+
+    // Get Pareekshe records for this student
+    const pareeksheRecords = pareeksheData.filter(p => 
+        window.matchStudentNames(p.Student || p.student || p.StudentName, student.name)
+    );
+
+    const content = document.getElementById('studentDetailContent');
+    document.getElementById('studentDetailTitle').textContent = student.name;
+    content.innerHTML = `
+        <div class="student-360-header" style="display: flex; gap: 20px; align-items: flex-start; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border-light);">
+            <div class="student-360-avatar" style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-brand), var(--secondary-accent)); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 600; flex-shrink: 0;">
+                ${student.name.charAt(0)}
+            </div>
+            <div style="flex: 1; min-width: 0;">
+                <h3 style="margin: 0 0 8px 0; color: var(--primary-brand); font-family: 'Playfair Display', serif;">${student.name}</h3>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+                    <span class="badge badge-gana" style="background: var(--primary-brand); color: white;">गणः: ${student.gana || '—'}</span>
+                    <span class="badge badge-vibhaga" style="background: var(--secondary-accent); color: white;">विभागः: ${student.vibhaga || '—'}</span>
+                    ${student.vedapatha ? `<span class="badge badge-vedapatha" style="background: #1565C0; color: white;">वेदपाठः: ${student.vedapatha}</span>` : ''}
+                </div>
+                <div class="student-attendance ${attendanceClass}" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-pill); font-weight: 600; font-size: 1rem; cursor: pointer;" onclick="showStudentDateWiseAttendance('${escapeQuotes(student.name)}', '${escapeQuotes(student.gana)}', '${escapeQuotes(student.vedapatha || '')}')" title="दैनिक-उपस्थितिं पश्यतु (View date-wise attendance)">
+                    <span>📊 उपस्थितिः</span>
+                    <span>${attendanceLabel}</span>
+                </div>
+            </div>
+        </div>
+
+        ${avalokanamRecords.length > 0 ? `
+            <div class="student-360-section" style="margin-bottom: 24px;">
+                <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📝 पाक्षिक-अवलोकनम् (Evaluations)</h4>
+                <div style="display: grid; gap: 12px;">
+                    ${avalokanamRecords.map(a => `
+                        <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                                <div>
+                                    <strong style="color: var(--text-dark);">${a.Subject || a.subject || 'विषयः'}</strong>
+                                    <span style="margin-left: 8px; color: var(--text-muted); font-size: 0.85rem;">आचार्यः: ${a.Acharya || a.acharya || '—'}</span>
+                                </div>
+                                <span style="color: var(--secondary-accent); font-weight: 600;">पक्षः: ${a.Paksha || a.paksha || '—'}</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; font-size: 0.9rem;">
+                                ${a.Lekhanam || a.lekhanam ? `<div><span style="color: var(--text-muted);">लेखनम्:</span> <strong>${a.Lekhanam || a.lekhanam}</strong></div>` : ''}
+                                ${a.Anuvadah || a.anuvadah ? `<div><span style="color: var(--text-muted);">अनुवादः:</span> <strong>${a.Anuvadah || a.anuvadah}</strong></div>` : ''}
+                                ${a.Sahabhagita || a.sahabhagita ? `<div><span style="color: var(--text-muted);">सहभागिता:</span> <strong>${a.Sahabhagita || a.sahabhagita}</strong></div>` : ''}
+                            </div>
+                            ${a.Tippani || a.tippani ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-light); color: var(--text-muted);"><strong>टिप्पणी:</strong> ${a.Tippani || a.tippani}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+
+        ${pareeksheRecords.length > 0 ? `
+            <div class="student-360-section" style="margin-bottom: 24px;">
+                <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📜 वेद-परीक्षा (Veda Exam Marks)</h4>
+                <div style="display: grid; gap: 12px;">
+                    ${pareeksheRecords.map(p => `
+                        <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                <strong style="color: var(--text-dark);">परीक्षकः: ${p.Examiner || p.examiner || '—'}</strong>
+                                <span style="color: var(--secondary-accent); font-weight: 600;">${p.Percentage || p.percentage || '0'}%</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; font-size: 0.9rem;">
+                                <div><span style="color: var(--text-muted);">अभिव्यक्ति:</span> <strong>${p.Abhivyakti || p.abhivyakti || 0}/10</strong></div>
+                                <div><span style="color: var(--text-muted);">उच्चारणम्:</span> <strong>${p.Uchcharane || p.uchcharane || 0}/20</strong></div>
+                                ${p.Subjects_JSON ? JSON.parse(p.Subjects_JSON).map(s => `<div><span style="color: var(--text-muted);">${s.name}:</span> <strong>${s.obtained}/${s.max}</strong></div>`).join('') : ''}
+                            </div>
+                            ${p.Remarks || p.remarks ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-light); color: var(--text-muted);"><strong>अभिप्रायः:</strong> ${p.Remarks || p.remarks}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        ` : ''}
+
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border-light);">
+            <button class="btn-primary" onclick="viewStudentReport('${escapeQuotes(student.name)}', '${escapeQuotes(student.gana)}'); closeStudentDetailModal();" style="background: var(--primary-brand);">
+                👁️ अवलोकन-पत्रं पश्यतु (View Report Card)
+            </button>
+            <button class="btn-primary" onclick="downloadStudentPDF('${escapeQuotes(student.name)}', '${escapeQuotes(student.gana)}'); closeStudentDetailModal();" style="background: #1565C0;">
+                📥 PDF अवतरयतु (Download PDF)
+            </button>
+            <button class="btn-primary btn-secondary" onclick="closeStudentDetailModal();">
+                निरस्यतु (Close)
+            </button>
+        </div>
+    `;
+
+    document.getElementById('studentDetailModal').style.display = 'flex';
+}
+
+// Close student detail modal and clear content
+function closeStudentDetailModal() {
+    document.getElementById('studentDetailModal').style.display = 'none';
+    document.getElementById('studentDetailContent').innerHTML = '';
+}
+
+// Show date-wise attendance for a student inside the modal
+function showStudentDateWiseAttendance(studentName, gana, vedapatha) {
+    const student = studentsData.find(s => window.matchStudentNames(s.name, studentName));
+    if (!student) return;
+
+    const content = document.getElementById('studentDetailContent');
+    document.getElementById('studentDetailTitle').textContent = `${studentName} — दैनिक-उपस्थितिः`;
+    
+    // Build date-wise attendance data
+    const today = new Date();
+    const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    
+    content.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border-light); flex-wrap: wrap; gap: 12px;">
+            <h4 style="margin: 0; color: var(--primary-brand); font-family: 'Playfair Display', serif;">${studentName} — दैनिक-उपस्थितिः</h4>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <button class="btn-primary btn-secondary" onclick="openStudent360('${escapeQuotes(studentName)}')" style="font-size: 0.9rem; padding: 8px 16px;">
+                    ← विवरणं प्रति गच्छतु
+                </button>
+                <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">मासः:</label>
+                <input type="month" id="studentMonthPicker" class="form-control" value="${currentMonth}" style="width: auto; min-width: 160px;" onchange="renderStudentDateWiseAttendance('${escapeQuotes(studentName)}', '${escapeQuotes(gana)}', '${escapeQuotes(vedapatha || '')}')">
+            </div>
+        </div>
+        <div id="studentDateWiseContainer" style="max-height: 500px; overflow-y: auto;">
+            <!-- Date-wise attendance rendered by renderStudentDateWiseAttendance -->
+        </div>
+    `;
+    
+    renderStudentDateWiseAttendance(studentName, gana, vedapatha);
+}
+
+// Render date-wise attendance for a specific student and month
+function renderStudentDateWiseAttendance(studentName, gana, vedapatha) {
+    const monthValue = document.getElementById('studentMonthPicker')?.value || '';
+    const container = document.getElementById('studentDateWiseContainer');
+    if (!container) return;
+
+    let targetYear = new Date().getFullYear();
+    let targetMonth = new Date().getMonth() + 1;
+    if (monthValue) {
+        targetYear = parseInt(monthValue.split('-')[0]);
+        targetMonth = parseInt(monthValue.split('-')[1]);
+    }
+
+    // Get all days in the month
+    const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+    
+    // Collect all relevant logs for this student in this month
+    const dailyData = {};
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const logsForDay = fetchedLogs.filter(log => {
+            if (log.normalizedDate !== dateStr) return false;
+            const logGana = log['गणः (Class/Gana)'] || '';
+            const logSubject = log['विषयः (Subject)'] || '';
+            
+            let isExpected = false;
+            if (gana && logGana.includes(gana)) isExpected = true;
+            if (!isExpected && vedapatha && logSubject.includes(vedapatha)) isExpected = true;
+            
+            return isExpected;
+        });
+        
+        if (logsForDay.length > 0) {
+            let presentCount = 0;
+            let totalCount = 0;
+            const classPills = [];
+            
+            logsForDay.forEach(log => {
+                totalCount++;
+                const presentList = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+                const subject = log['विषयः (Subject)'] || 'पाठः';
+                if (presentList.includes(studentName.toLowerCase())) {
+                    presentCount++;
+                    classPills.push({ subject, status: 'present' });
+                } else {
+                    classPills.push({ subject, status: 'absent' });
+                }
+            });
+            
+            dailyData[dateStr] = { classPills, presentCount, totalCount };
+        }
+    }
+
+    // Sort dates descending (newest first)
+    const sortedDates = Object.keys(dailyData).sort().reverse();
+    
+    if (sortedDates.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                <div style="font-size: 2rem; margin-bottom: 12px;">📅</div>
+                <p>अस्मिन् मासे कोऽपि पाठः न लब्धाः। (No classes found for this month)</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = sortedDates.map(dateStr => {
+        const day = dailyData[dateStr];
+        const dateObj = new Date(dateStr);
+        const formattedDate = `${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${dateObj.getFullYear()}`;
+        const dayName = ['भानु', 'सोम', 'मङ्गल', 'बुध', 'गुरु', 'शुक्र', 'शनि'][dateObj.getDay()];
+        
+        return `
+            <div style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 12px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="background: var(--primary-brand); color: white; width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; flex-shrink: 0;">
+                            <span style="font-size: 1.5rem; font-weight: 600; line-height: 1;">${String(dateObj.getDate()).padStart(2, '0')}</span>
+                            <span style="font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em;">${dayName}</span>
+                        </div>
+                        <div>
+                            <div style="font-weight: 600; color: var(--text-dark); font-size: 1rem;">${formattedDate}</div>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">${day.classPills.length} पाठाः</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.9rem;">
+                        ${day.presentCount === day.totalCount ? 
+                            `<span style="color: #1B5E20; background: #E8F5E9; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid #4CAF50;">उपस्थितः ${day.presentCount}/${day.totalCount}</span>` :
+                            day.presentCount > 0 ?
+                            `<span style="color: #B76E00; background: #FFFDE7; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid #FBC02D;">आंशिकः ${day.presentCount}/${day.totalCount}</span>` :
+                            `<span style="color: #C62828; background: #FFEBEE; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid #E53935;">अनुपस्थितः ${day.presentCount}/${day.totalCount}</span>`
+                        }
+                    </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    ${day.classPills.map(pill => `
+                        <span style="
+                            padding: 4px 10px;
+                            border-radius: var(--radius-pill);
+                            font-size: 0.75rem;
+                            font-weight: 600;
+                            font-family: 'Inter', sans-serif;
+                            ${pill.status === 'present' 
+                                ? 'background: #E8F5E9; color: #1B5E20; border: 1px solid #4CAF50;'
+                                : 'background: #FFEBEE; color: #C62828; border: 1px solid #E53935;'
+                            }
+                        ">
+                            ${pill.status === 'present' ? '✓' : '✗'} ${pill.subject}
+                        </span>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openLoginModal() {
+    if (currentLoggedIn) {
+        showSection('entryFormSection');
         switchEntryTab('classes');
-        populateClassDropdown(currentLoggedIn, document.getElementById('dateInput').value); 
-        renderAcharyaMessages(); checkAvalokanamStatus(); 
-        document.getElementById('attendanceSection').style.display = "none"; 
+        populateClassDropdown(currentLoggedIn, document.getElementById('dateInput').value);
+        renderAcharyaMessages(); checkAvalokanamStatus();
+        document.getElementById('attendanceSection').style.display = "none";
     } else if (isAdmin) {
-        openAdminLogEntry(); 
-    } else { 
-        document.getElementById('loginModal').style.display = 'flex'; 
-    } 
+        openAdminLogEntry();
+    } else {
+        showLoginGateway();
+    }
+}
+
+// ============================================================
+// ATTENDANCE REGISTER (Gana-wise Monthly Matrix)
+// ============================================================
+
+let currentAttendanceGana = 'तपः';
+
+function setAttendanceGana(gana) {
+    currentAttendanceGana = gana;
+    document.querySelectorAll('#attendanceGanaTabs .pill-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.gana === gana);
+    });
+    renderAttendanceMatrix();
+}
+
+function renderAttendanceMatrix() {
+    const monthPicker = document.getElementById('attMonthPicker');
+    if (!monthPicker) return;
+    
+    const monthValue = monthPicker.value;
+    const container = document.getElementById('attendanceMatrixContainer');
+    if (!container) return;
+
+    let targetYear = new Date().getFullYear();
+    let targetMonth = new Date().getMonth() + 1;
+    if (monthValue) {
+        targetYear = parseInt(monthValue.split('-')[0]);
+        targetMonth = parseInt(monthValue.split('-')[1]);
+    } else {
+        // Set default value
+        const yyyy = targetYear;
+        const mm = String(targetMonth).padStart(2, '0');
+        monthPicker.value = `${yyyy}-${mm}`;
+    }
+
+    // Get students for selected gana
+    const students = studentsData.filter(s => s.gana === currentAttendanceGana);
+    
+    // Get all days in the month
+    const daysInMonth = new Date(targetYear, targetMonth, 0).getDate();
+    
+    // Build header row
+    let headerHtml = `
+        <table style="width: 100%; border-collapse: collapse; min-width: max(100%, ${(daysInMonth + 1) * 45}px);">
+            <thead>
+                <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-light);">
+                    <th style="position: sticky; left: 0; z-index: 2; background: var(--bg-secondary); border-right: 2px solid var(--border-light); padding: 12px 16px; text-align: left; font-weight: 600; color: var(--primary-brand); min-width: 200px; white-space: nowrap;">
+                        छात्रः (Student)
+                    </th>
+    `;
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dateObj = new Date(dateStr);
+        const dayName = ['भानु', 'सोम', 'मङ्गल', 'बुध', 'गुरु', 'शुक्र', 'शनि'][dateObj.getDay()];
+        headerHtml += `
+            <th style="padding: 8px 4px; text-align: center; font-weight: 600; color: var(--text-dark); font-size: 0.75rem; border-right: 1px solid var(--border-light); white-space: nowrap; min-width: 45px;">
+                <div>${String(day).padStart(2, '0')}</div>
+                <div style="font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase;">${dayName}</div>
+            </th>
+        `;
+    }
+    headerHtml += `</tr></thead><tbody>`;
+    
+    // Build rows for each student
+    let rowsHtml = '';
+    students.forEach(student => {
+        const name = student.name;
+        rowsHtml += `
+            <tr style="border-bottom: 1px solid var(--border-light);">
+                <td style="position: sticky; left: 0; z-index: 1; background: var(--bg-card); border-right: 2px solid var(--border-light); padding: 10px 16px; min-width: 200px; white-space: nowrap;">
+                    <span style="cursor: pointer; color: var(--primary-brand); font-weight: 600; font-family: 'Playfair Display', serif; transition: color 0.2s;" 
+                          onmouseover="this.style.color='var(--secondary-accent)'" 
+                          onmouseout="this.style.color='var(--primary-brand)'"
+                          onclick="openStudent360('${escapeQuotes(name)}')">
+                        ${name}
+                    </span>
+                </td>
+        `;
+        
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            
+            // Find logs for this student on this date
+            const logsForDay = fetchedLogs.filter(log => {
+                if (log.normalizedDate !== dateStr) return false;
+                const logGana = log['गणः (Class/Gana)'] || '';
+                const logSubject = log['विषयः (Subject)'] || '';
+                
+                let isExpected = false;
+                if (currentAttendanceGana && logGana.includes(currentAttendanceGana)) isExpected = true;
+                if (!isExpected && student.vedapatha && logSubject.includes(student.vedapatha)) isExpected = true;
+                
+                return isExpected;
+            });
+            
+            let cellHtml = '';
+            if (logsForDay.length === 0) {
+                cellHtml = `<td style="padding: 6px 4px; text-align: center; color: #9CA3AF; font-size: 0.9rem;">—</td>`;
+            } else {
+                let presentCount = 0;
+                logsForDay.forEach(log => {
+                    const presentList = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+                    if (presentList.includes(name.toLowerCase())) {
+                        presentCount++;
+                    }
+                });
+                
+                const totalCount = logsForDay.length;
+                
+                if (presentCount === totalCount) {
+                    // All present - Green
+                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #E8F5E9; border: 1px solid #E0E0E0;">
+                        <span style="color: #1B5E20; font-weight: 600; font-size: 1.1rem;">✓</span>
+                    </td>`;
+                } else if (presentCount > 0) {
+                    // Partial - Yellow
+                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #FFFDE7; border: 1px solid #E0E0E0;">
+                        <span style="color: #B76E00; font-weight: 600; font-size: 1rem;">~</span>
+                    </td>`;
+                } else {
+                    // All absent - Red
+                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #FFEBEE; border: 1px solid #E0E0E0;">
+                        <span style="color: #C62828; font-weight: 600; font-size: 1.1rem;">✗</span>
+                    </td>`;
+                }
+            }
+            rowsHtml += cellHtml;
+        }
+        rowsHtml += `</tr>`;
+    });
+    
+    if (students.length === 0) {
+        rowsHtml = `<tr><td colspan="${daysInMonth + 1}" style="text-align: center; padding: 40px; color: var(--text-muted);">अस्मिन् गणे कोऽपि छात्रः न लब्धः।</td></tr>`;
+    }
+    
+    container.innerHTML = headerHtml + rowsHtml + `</tbody></table>`;
+}
+
+// ============================================================
+// SYLLABUS TRACKER (9-Paksha Syllabus Planner)
+// ============================================================
+
+// 9 Pakshas for the semester
+const SEMESTER_PAKSHAS = [
+    "मार्गशीर्ष-शुक्लपक्षः",
+    "मार्गशीर्ष-कृष्णपक्षः",
+    "पौष-शुक्लपक्षः",
+    "पौष-कृष्णपक्षः",
+    "माघ-शुक्लपक्षः",
+    "माघ-कृष्णपक्षः",
+    "फाल्गुन-शुक्लपक्षः",
+    "फाल्गुन-कृष्णपक्षः",
+    "चैत्र-शुक्लपक्षः"
+];
+
+// Paksha date ranges for Admin Hub Reporting
+const PAKSHA_RANGES = [
+    { id: 'kartika-krishna', label: 'कार्तिक-कृष्णपक्षः (Nov 25 – Dec 09, 2026)', startDate: '2026-11-25', endDate: '2026-12-09' },
+    { id: 'margashirsha-shukla', label: 'मार्गशीर्ष-शुक्लपक्षः (Dec 10 – Dec 24, 2026)', startDate: '2026-12-10', endDate: '2026-12-24' },
+    { id: 'margashirsha-krishna', label: 'मार्गशीर्ष-कृष्णपक्षः (Dec 25 – Jan 08, 2027)', startDate: '2026-12-25', endDate: '2027-01-08' },
+    { id: 'pausha-shukla', label: 'पौष-शुक्लपक्षः (Jan 09 – Jan 22, 2027)', startDate: '2027-01-09', endDate: '2027-01-22' },
+    { id: 'pausha-krishna', label: 'पौष-कृष्णपक्षः (Jan 23 – Feb 06, 2027)', startDate: '2027-01-23', endDate: '2027-02-06' },
+    { id: 'magha-shukla', label: 'माघ-शुक्लपक्षः (Feb 07 – Feb 20, 2027)', startDate: '2027-02-07', endDate: '2027-02-20' },
+    { id: 'magha-krishna', label: 'माघ-कृष्णपक्षः (Feb 21 – Mar 08, 2027)', startDate: '2027-02-21', endDate: '2027-03-08' },
+    { id: 'phalguna-shukla', label: 'फाल्गुन-शुक्लपक्षः (Mar 09 – Mar 22, 2027)', startDate: '2027-03-09', endDate: '2027-03-22' },
+    { id: 'phalguna-krishna', label: 'फाल्गुन-कृष्णपक्षः (Mar 23 – Apr 06, 2027)', startDate: '2027-03-23', endDate: '2027-04-06' },
+    { id: 'chaitra-shukla', label: 'चैत्र-शुक्लपक्षः (Apr 07 – Apr 21, 2027)', startDate: '2027-04-07', endDate: '2027-04-21' }
+];
+
+// LocalStorage keys
+const SYLLABUS_STORAGE_KEY = 'vvg_syllabus_pakshas';
+const NOTICES_STORAGE_KEY = 'vvg_notices';
+
+function getSyllabusData() {
+    try {
+        const data = localStorage.getItem(SYLLABUS_STORAGE_KEY);
+        return data ? JSON.parse(data) : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function saveSyllabusData(data) {
+    localStorage.setItem(SYLLABUS_STORAGE_KEY, JSON.stringify(data));
+}
+
+function getNoticesData() {
+    try {
+        const data = localStorage.getItem(NOTICES_STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function saveNoticesData(data) {
+    localStorage.setItem(NOTICES_STORAGE_KEY, JSON.stringify(data));
+}
+
+function getCategoryBadge(category) {
+    const badges = {
+        exam: { bg: '#FFEBEE', text: '#C62828', label: 'परीक्षा', icon: '📝' },
+        holiday: { bg: '#FFFDE7', text: '#B76E00', label: 'अनध्यायः', icon: '🏖️' },
+        event: { bg: '#E8F5E9', text: '#1B5E20', label: 'उत्सवः', icon: '🎉' },
+        general: { bg: '#E3F2FD', text: '#1565C0', label: 'सामान्य', icon: '📋' }
+    };
+    return badges[category] || badges.general;
+}
+
+function getProgressColor(pct) {
+    if (pct >= 75) return 'background: linear-gradient(90deg, #2E7D32, #4CAF50);';
+    if (pct >= 40) return 'background: linear-gradient(90deg, #D95D16, #F57C00);';
+    return 'background: linear-gradient(90deg, #8B261D, #A63329);';
+}
+
+function populateSyllabusFilters() {
+    const ganaSelect = document.getElementById('syllabusFilterGana');
+    const acharyaSelect = document.getElementById('syllabusFilterAcharya');
+    if (!ganaSelect || !acharyaSelect) return;
+    
+    // Populate Acharya dropdown
+    let achHtml = '<option value="">सर्व आचार्याः (All Acharyas)</option>';
+    const acharyaNames = [...new Set(Object.keys(acharyaPasswords))].sort();
+    acharyaNames.forEach(name => {
+        achHtml += `<option value="${name}">${name}</option>`;
+    });
+    acharyaSelect.innerHTML = achHtml;
+    
+    // If logged in as Acharya, default to their name
+    if (!isAdmin && currentLoggedIn) {
+        acharyaSelect.value = currentLoggedIn;
+    }
+}
+
+function renderSyllabusTracker() {
+    const ganaFilter = document.getElementById('syllabusFilterGana')?.value || '';
+    const acharyaFilter = document.getElementById('syllabusFilterAcharya')?.value || '';
+    const container = document.getElementById('syllabusCardsContainer');
+    if (!container) return;
+
+    // Extract unique (Subject, Gana, Acharya) from timetable
+    const subjectMap = new Map();
+    
+    for (const [ach, classes] of Object.entries(timetableData)) {
+        if (acharyaFilter && ach !== acharyaFilter) continue;
+        
+        classes.forEach(cls => {
+            if (cls.gana === "इतरकार्यम्" || cls.gana === "दायित्वम्") return;
+            if (ganaFilter && cls.gana !== ganaFilter) return;
+            
+            const key = `${cls.subject}__${cls.gana}`;
+            if (!subjectMap.has(key)) {
+                subjectMap.set(key, {
+                    subject: cls.subject,
+                    gana: cls.gana,
+                    acharya: ach,
+                    vibhaga: cls.vibhaga
+                });
+            }
+        });
+    }
+    
+    if (subjectMap.size === 0) {
+        container.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">
+                <div style="font-size: 3rem; margin-bottom: 16px;">📚</div>
+                <p style="font-size: 1.1rem;">कोऽपि विषयः न लब्धः (No subjects found)</p>
+                <p style="font-size: 0.9rem; margin-top: 8px;">फिल्टर परिवर्तयतु।</p>
+            </div>
+        `;
+        return;
+    }
+    
+    const syllabusData = getSyllabusData();
+    
+    container.innerHTML = [...subjectMap.values()].map(item => {
+        const key = `${item.subject}__${item.gana}`;
+        const pakshaData = syllabusData[key] || [];
+        
+        // Ensure all 9 pakshas exist
+        let hasData = pakshaData.length > 0;
+        const fullPakshaData = SEMESTER_PAKSHAS.map((paksha, idx) => {
+            const existing = pakshaData.find(p => p.paksha === paksha);
+            return existing || { id: `${key}__${idx}`, paksha, topic: '', completed: false };
+        });
+        
+        // Calculate progress
+        const completedCount = fullPakshaData.filter(p => p.completed).length;
+        const progressPct = Math.round((completedCount / 9) * 100);
+        const progressColor = getProgressColor(progressPct);
+        
+        // Find last taught date from logs
+        let lastTaught = '—';
+        const relevantLogs = fetchedLogs.filter(log => {
+            return log['विषयः (Subject)'] === item.subject && 
+                   log['गणः (Class/Gana)'] === item.gana &&
+                   log['आचार्यः (Acharya)'] === item.acharya;
+        });
+        if (relevantLogs.length > 0) {
+            relevantLogs.sort((a, b) => b.normalizedDate.localeCompare(a.normalizedDate));
+            const latest = relevantLogs[0];
+            lastTaught = latest.normalizedDate ? getSanskritDayAndDate(latest.normalizedDate) : '—';
+        }
+        
+        const canEdit = isAdmin || currentLoggedIn === item.acharya;
+        
+        return `
+            <div class="card" style="padding: 20px; display: flex; flex-direction: column; min-height: 420px;">
+                <div style="margin-bottom: 16px;">
+                    <h4 style="color: var(--primary-brand); margin: 0 0 8px 0; font-family: 'Playfair Display', serif;">${item.subject}</h4>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <span class="badge badge-gana">${item.gana}</span>
+                        <span class="badge badge-vibhaga">${item.vibhaga || '—'}</span>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);">
+                        आचार्यः: <strong style="color: var(--text-dark);">${item.acharya}</strong>
+                    </div>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div style="margin-bottom: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-weight: 600; color: var(--text-dark);">प्रगतिः (Progress)</span>
+                        <span style="font-weight: 700; color: var(--primary-brand);">${progressPct}%</span>
+                    </div>
+                    <div style="height: 10px; background: var(--border-light); border-radius: var(--radius-pill); overflow: hidden;">
+                        <div style="width: ${progressPct}%; height: 100%; ${progressColor} border-radius: var(--radius-pill); transition: width 0.3s ease;"></div>
+                    </div>
+                </div>
+                
+                <!-- Last Taught -->
+                <div style="margin-bottom: 16px; padding: 10px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-light); font-size: 0.85rem;">
+                    <span style="color: var(--text-muted);">अन्तिम-पाठितः (Last Taught):</span>
+                    <span style="color: var(--text-dark); font-weight: 600; margin-left: 8px;">${lastTaught}</span>
+                </div>
+                
+                ${!hasData && canEdit ? `
+                    <!-- Generate 9 Pakshas Button -->
+                    <button class="btn-primary" onclick="generatePakshas('${escapeQuotes(key)}')" style="width: 100%; background: var(--secondary-accent); margin-bottom: 16px; font-size: 1rem;">
+                        ✨ ९-पक्ष-योजना (Generate 9 Pakshas)
+                    </button>
+                ` : `
+                    <!-- Paksha Rows -->
+                    <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 280px;">
+                        ${fullPakshaData.map((p, idx) => `
+                            <div style="display: flex; align-items: center; gap: 10px; padding: 10px; background: ${p.completed ? '#E8F5E9' : 'var(--bg-secondary)'}; border: 1px solid ${p.completed ? '#4CAF50' : 'var(--border-light)'}; border-radius: var(--radius-md); transition: all 0.2s;">
+                                <input type="checkbox" 
+                                    ${p.completed ? 'checked' : ''} 
+                                    ${!canEdit ? 'disabled' : ''} 
+                                    onchange="togglePakshaCompleted('${escapeQuotes(key)}', ${idx}, this.checked)"
+                                    style="width: 18px; height: 18px; accent-color: var(--success-green); flex-shrink: 0;">
+                                <span style="font-weight: 600; color: var(--primary-brand); min-width: 140px; font-size: 0.8rem; white-space: nowrap;">${p.paksha}</span>
+                                <input type="text" 
+                                    value="${p.topic}" 
+                                    placeholder="प्रकरणम् / पाठभागः..." 
+                                    ${!canEdit ? 'readonly' : ''}
+                                    onblur="savePakshaTopic('${escapeQuotes(key)}', ${idx}, this.value)"
+                                    onkeypress="if(event.key==='Enter') this.blur()"
+                                    style="flex: 1; padding: 6px 10px; border: ${!canEdit ? 'none' : '1px solid var(--border-light)'}; border-radius: var(--radius-sm); background: ${!canEdit ? 'transparent' : 'white'}; font-size: 0.85rem; font-family: inherit; color: var(--text-dark);">
+                            </div>
+                        `).join('')}
+                    </div>
+                `}
+            </div>
+        `;
+    }).join('');
+}
+
+function generatePakshas(key) {
+    const syllabusData = getSyllabusData();
+    const fullPakshaData = SEMESTER_PAKSHAS.map((paksha, idx) => ({
+        id: `${key}__${idx}`,
+        paksha,
+        topic: '',
+        completed: false
+    }));
+    syllabusData[key] = fullPakshaData;
+    saveSyllabusData(syllabusData);
+    renderSyllabusTracker();
+}
+
+function togglePakshaCompleted(key, idx, completed) {
+    const syllabusData = getSyllabusData();
+    if (syllabusData[key] && syllabusData[key][idx]) {
+        syllabusData[key][idx].completed = completed;
+        saveSyllabusData(syllabusData);
+        renderSyllabusTracker();
+        showToast(completed ? 'पक्षः पूर्णः (Paksha completed)' : 'पक्षः पुनः खुल्लम् (Paksha reopened)', 'success');
+        
+        // Sync to Google Sheets
+        const item = syllabusData[key][idx];
+        const formData = new URLSearchParams();
+        formData.append('action', 'saveSyllabus');
+        formData.append('subjectKey', key);
+        formData.append('paksha', item.paksha);
+        formData.append('topic', item.topic || '');
+        formData.append('completed', String(completed));
+        formData.append('updatedBy', currentLoggedIn || 'Admin');
+        fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData })
+            .catch(err => console.error('Failed to sync syllabus to Sheets:', err));
+    }
+}
+
+function savePakshaTopic(key, idx, topic) {
+    const syllabusData = getSyllabusData();
+    if (syllabusData[key] && syllabusData[key][idx]) {
+        syllabusData[key][idx].topic = topic;
+        saveSyllabusData(syllabusData);
+        showToast('विषयः संचीतः (Topic saved)', 'success');
+        
+        // Sync to Google Sheets (only if topic is not empty or completed is true)
+        const item = syllabusData[key][idx];
+        if (topic || item.completed) {
+            const formData = new URLSearchParams();
+            formData.append('action', 'saveSyllabus');
+            formData.append('subjectKey', key);
+            formData.append('paksha', item.paksha);
+            formData.append('topic', topic || '');
+            formData.append('completed', String(item.completed));
+            formData.append('updatedBy', currentLoggedIn || 'Admin');
+            fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData })
+                .catch(err => console.error('Failed to sync syllabus to Sheets:', err));
+        }
+    }
+}
+
+// ============================================================
+// NOTICE BOARD & CALENDAR
+// ============================================================
+
+function renderLatestNoticeBanner() {
+    const banner = document.getElementById('latestNoticeBanner');
+    if (!banner) return;
+    
+    const notices = getNoticesData();
+    if (notices.length === 0) {
+        banner.style.display = 'none';
+        return;
+    }
+    
+    // Sort by date descending, get latest
+    const sorted = [...notices].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const latest = sorted[0];
+    const cat = getCategoryBadge(latest.category);
+    
+    banner.style.display = 'block';
+    banner.innerHTML = `
+        <div style="background: ${cat.bg}; border: 1px solid ${cat.text}; border-radius: var(--radius-md); padding: 16px; cursor: pointer; transition: all 0.2s;" 
+             onclick="showSection('noticeBoardView')" 
+             onmouseover="this.style.boxShadow='var(--shadow-medium)'" 
+             onmouseout="this.style.boxShadow='var(--shadow-soft)'">
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+                <span style="background: ${cat.text}; color: white; padding: 4px 10px; border-radius: var(--radius-pill); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; flex-shrink: 0;">
+                    ${cat.icon} ${cat.label}
+                </span>
+                <div style="flex: 1; min-width: 0;">
+                    <h4 style="margin: 0 0 4px 0; color: var(--primary-brand); font-family: 'Playfair Display', serif; font-size: 1.1rem;">${latest.title}</h4>
+                    <p style="margin: 0; color: var(--text-dark); font-size: 0.9rem; line-height: 1.5;">${latest.description}</p>
+                    <div style="margin-top: 8px; font-size: 0.75rem; color: var(--text-muted);">
+                        दिनाङ्कः: ${latest.date} ${isAdmin ? '• क्लिक कुर्वन्तु सर्वाणि पश्यतु' : ''}
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function toggleAddNoticeForm() {
+    const form = document.getElementById('addNoticeForm');
+    if (!form) return;
+    form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    if (form.style.display === 'block') {
+        document.getElementById('noticeDate').value = new Date().toISOString().split('T')[0];
+    }
+}
+
+function saveNotice() {
+    const title = document.getElementById('noticeTitle')?.value?.trim();
+    const category = document.getElementById('noticeCategory')?.value;
+    const date = document.getElementById('noticeDate')?.value;
+    const description = document.getElementById('noticeDescription')?.value?.trim();
+    
+    if (!title || !category || !date || !description) {
+        showToast("सर्वाणि क्षेत्राणि पूरयन्तु (Please fill all fields)", 'error');
+        return;
+    }
+    
+    const notices = getNoticesData();
+    const newNotice = {
+        id: 'notice_' + Date.now(),
+        title,
+        category,
+        date,
+        description,
+        createdAt: new Date().toISOString()
+    };
+    
+    notices.unshift(newNotice);
+    saveNoticesData(notices);
+    
+    // Optimistic UI update
+    toggleAddNoticeForm();
+    document.getElementById('noticeTitle').value = '';
+    document.getElementById('noticeCategory').value = '';
+    document.getElementById('noticeDate').value = '';
+    document.getElementById('noticeDescription').value = '';
+    
+    renderNoticeBoard();
+    renderLatestNoticeBanner();
+    showToast('सूचना संचिता (Notice saved)', 'success');
+    
+    // Sync to Google Sheets
+    const formData = new URLSearchParams();
+    formData.append('action', 'saveNotice');
+    formData.append('id', newNotice.id);
+    formData.append('title', title);
+    formData.append('category', category);
+    formData.append('date', date);
+    formData.append('description', description);
+    fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData })
+        .catch(err => console.error('Failed to sync notice to Sheets:', err));
+}
+
+function deleteNotice(noticeId) {
+    if (!confirm("खचिदपि अस्य सूचनां अपाकर्तुम् इच्छसि? (Delete this notice?)")) return;
+    
+    const notices = getNoticesData().filter(n => n.id !== noticeId);
+    saveNoticesData(notices);
+    renderNoticeBoard();
+    renderLatestNoticeBanner();
+    showToast('सूचना अपाकृता (Notice deleted)', 'success');
+    
+    // Sync to Google Sheets
+    const formData = new URLSearchParams();
+    formData.append('action', 'deleteNotice');
+    formData.append('id', noticeId);
+    fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData })
+        .catch(err => console.error('Failed to delete notice from Sheets:', err));
+}
+
+function renderNoticeBoard() {
+    const noticesContainer = document.getElementById('noticesListContainer');
+    const holidaysContainer = document.getElementById('upcomingHolidaysContainer');
+    const addBtn = document.getElementById('addNoticeBtn');
+    
+    if (addBtn) addBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    
+    // Render Notices
+    if (noticesContainer) {
+        const notices = getNoticesData();
+        
+        if (notices.length === 0) {
+            noticesContainer.innerHTML = `
+                <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                    <div style="font-size: 3rem; margin-bottom: 16px;">📋</div>
+                    <p style="font-size: 1.1rem;">कोऽपि सूचना न लब्धा (No notices yet)</p>
+                    ${isAdmin ? '<p style="font-size: 0.9rem; margin-top: 8px;">उपरि + नूतन-सूचना बट्नं क्लिक कुर्वन्तु।</p>' : ''}
+                </div>
+            `;
+        } else {
+            noticesContainer.innerHTML = notices.map(notice => {
+                const cat = getCategoryBadge(notice.category);
+                const noticeDate = notice.date ? getSanskritDayAndDate(notice.date) : '—';
+                
+                return `
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px; display: flex; gap: 12px; flex-wrap: wrap;">
+                        <span style="background: ${cat.bg}; color: ${cat.text}; padding: 6px 12px; border-radius: var(--radius-pill); font-size: 0.7rem; font-weight: 600; text-transform: uppercase; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                            ${cat.icon} ${cat.label}
+                        </span>
+                        <div style="flex: 1; min-width: 200px;">
+                            <h4 style="margin: 0 0 8px 0; color: var(--primary-brand); font-family: 'Playfair Display', serif;">${notice.title}</h4>
+                            <p style="margin: 0 0 8px 0; color: var(--text-dark); line-height: 1.5;">${notice.description}</p>
+                            <div style="font-size: 0.75rem; color: var(--text-muted);">दिनाङ्कः: ${noticeDate}</div>
+                        </div>
+                        ${isAdmin ? `
+                            <button class="btn-primary btn-secondary" onclick="deleteNotice('${notice.id}')" style="padding: 6px 12px; font-size: 0.8rem; align-self: flex-start;">
+                                निरस्यतु (Delete)
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+    
+    // Render Upcoming Holidays/Events
+    if (holidaysContainer) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        // From holidaysData
+        const upcomingHolidays = holidaysData
+            .filter(h => {
+                const hDate = new Date(h.normalizedDate);
+                return hDate >= today;
+            })
+            .sort((a, b) => new Date(a.normalizedDate) - new Date(b.normalizedDate))
+            .slice(0, 10);
+        
+        // From fetchedLogs where subject is अनध्यायः
+        const upcomingHolidayLogs = fetchedLogs
+            .filter(log => log['विषयः (Subject)'] === 'अनध्यायः')
+            .filter(log => {
+                const lDate = new Date(log.normalizedDate);
+                return lDate >= today;
+            })
+            .sort((a, b) => new Date(a.normalizedDate) - new Date(b.normalizedDate))
+            .slice(0, 10);
+        
+        const allUpcoming = [
+            ...upcomingHolidays.map(h => ({ date: h.normalizedDate, reason: h.Reason, type: 'holiday' })),
+            ...upcomingHolidayLogs.map(l => ({ date: l.normalizedDate, reason: l['विवरणम् (Lesson Description)'] || 'अनध्यायः', type: 'holiday' }))
+        ].sort((a, b) => new Date(a.date) - new Date(b.date));
+        
+        if (allUpcoming.length === 0) {
+            holidaysContainer.innerHTML = `
+                <div style="text-align: center; padding: 20px; color: var(--text-muted);">
+                    <p>कोऽपि आगमानि अनध्यायाः न सन्ति। (No upcoming holidays/events)</p>
+                </div>
+            `;
+        } else {
+            holidaysContainer.innerHTML = allUpcoming.map(item => {
+                const itemDate = new Date(item.date);
+                const formatted = getSanskritDayAndDate(item.date);
+                
+                return `
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="width: 10px; height: 10px; border-radius: 50%; background: ${item.type === 'holiday' ? '#E65100' : '#1565C0'}; flex-shrink: 0;"></span>
+                            <div>
+                                <div style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">${item.reason}</div>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">${formatted}</div>
+                            </div>
+                        </div>
+                        <span style="background: #FFFDE7; color: #B76E00; padding: 4px 10px; border-radius: var(--radius-pill); font-size: 0.7rem; font-weight: 600;">
+                            ${Math.ceil((itemDate - today) / (1000 * 60 * 60 * 24))} दिनेषु
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+}
+
+// ============================================================
+// ADMIN HUB (Paksha-wise Analytics & Reporting)
+// ============================================================
+
+function switchAdminHubSubTab(subtab) {
+    document.querySelectorAll('#adminHubSubTabs .pill-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.subtab === subtab);
+    });
+    document.querySelectorAll('.admin-hub-panel').forEach(panel => {
+        panel.style.display = 'none';
+    });
+    
+    const targetPanel = document.getElementById(`adminHub${subtab.charAt(0).toUpperCase() + subtab.slice(1)}`);
+    if (targetPanel) targetPanel.style.display = 'block';
+    
+    if (subtab === 'pakshaReport') {
+        renderPakshaReport();
+    }
+}
+
+function renderPakshaReport() {
+    const pakshaSelect = document.getElementById('reportPakshaSelect');
+    if (!pakshaSelect) return;
+    
+    const pakshaId = pakshaSelect.value;
+    const paksha = PAKSHA_RANGES.find(p => p.id === pakshaId);
+    if (!paksha) return;
+    
+    const startDate = paksha.startDate;
+    const endDate = paksha.endDate;
+    
+    // Filter logs within the paksha date range
+    const pakshaLogs = fetchedLogs.filter(log => {
+        if (!log.normalizedDate) return false;
+        if (log.normalizedDate < startDate || log.normalizedDate > endDate) return false;
+        // Exclude इतरकार्यम् and दायित्वम्
+        const gana = log['गणः (Class/Gana)'] || '';
+        const subject = log['विषयः (Subject)'] || '';
+        if (gana === 'इतरकार्यम्' || gana === 'दायित्वम्' || subject === 'इतरकार्यम्' || subject === 'दायित्वम्') return false;
+        return true;
+    });
+    
+    // Compute KPIs
+    const workingDays = new Set(pakshaLogs.map(l => l.normalizedDate)).size;
+    const completedClasses = pakshaLogs.filter(l => {
+        const att = (l['उपस्थिताः (Present)'] || '').toLowerCase();
+        const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        return att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0';
+    }).length;
+    const cancelledClasses = pakshaLogs.filter(l => {
+        const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        return desc.includes('रद्द') || desc.includes('cancelled');
+    }).length;
+    const completionPct = (completedClasses / (completedClasses + cancelledClasses || 1)) * 100;
+    
+    // Render KPI Cards
+    const kpiContainer = document.getElementById('pakshaKpiContainer');
+    if (kpiContainer) {
+        kpiContainer.innerHTML = `
+            <div class="summary-card" style="border-top-color: var(--primary-brand);">
+                <h4 style="margin: 0 0 8px 0; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">कार्यदिनानि (Working Days)</h4>
+                <p class="val" style="font-size: 2rem; font-weight: 700; color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0;">${workingDays}</p>
+            </div>
+            <div class="summary-card" style="border-top-color: var(--success-green);">
+                <h4 style="margin: 0 0 8px 0; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">सम्पन्नाः पाठाः (Completed)</h4>
+                <p class="val" style="font-size: 2rem; font-weight: 700; color: var(--success-green); font-family: 'Playfair Display', serif; margin: 0;">${completedClasses}</p>
+            </div>
+            <div class="summary-card" style="border-top-color: #D32F2F;">
+                <h4 style="margin: 0 0 8px 0; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">न जाताः पाठाः (Cancelled)</h4>
+                <p class="val" style="font-size: 2rem; font-weight: 700; color: #D32F2F; font-family: 'Playfair Display', serif; margin: 0;">${cancelledClasses}</p>
+            </div>
+            <div class="summary-card" style="border-top-color: var(--secondary-accent);">
+                <h4 style="margin: 0 0 8px 0; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">समग्र-प्रतिशतम् (Completion %)</h4>
+                <p class="val" style="font-size: 2rem; font-weight: 700; color: var(--secondary-accent); font-family: 'Playfair Display', serif; margin: 0;">${completionPct.toFixed(1)}%</p>
+            </div>
+        `;
+    }
+    
+    // Acharya-wise Table
+    const acharyaMap = {};
+    pakshaLogs.forEach(log => {
+        const ach = log['आचार्यः (Acharya)'] || '—';
+        const subject = log['विषयः (Subject)'] || '—';
+        const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+        const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        
+        if (!acharyaMap[ach]) {
+            acharyaMap[ach] = { total: 0, completed: 0, cancelled: 0 };
+        }
+        acharyaMap[ach].total++;
+        if (att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0') {
+            acharyaMap[ach].completed++;
+        } else if (desc.includes('रद्द') || desc.includes('cancelled')) {
+            acharyaMap[ach].cancelled++;
+        }
+    });
+    
+    const acharyaTableContainer = document.getElementById('pakshaAcharyaTableContainer');
+    if (acharyaTableContainer) {
+        let achHtml = `
+            <table class="report-table" style="width: 100%; min-width: 600px;">
+                <thead>
+                    <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-light);">
+                        <th style="padding: 12px 16px; text-align: left; font-weight: 600; color: var(--primary-brand);">आचार्यः</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: var(--primary-brand);">कुल-पाठाः</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: var(--success-green);">सम्पन्नम् (✓)</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: #D32F2F;">न जातः (✗)</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: var(--primary-brand);">पूर्णता %</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+        
+        Object.entries(acharyaMap).sort((a, b) => b[1].total - a[1].total).forEach(([ach, data]) => {
+            const pct = data.total > 0 ? ((data.completed / data.total) * 100).toFixed(1) : 0;
+            achHtml += `
+                <tr style="border-bottom: 1px solid var(--border-light);">
+                    <td style="padding: 12px 16px; font-weight: 600; color: var(--text-dark); font-family: 'Playfair Display', serif;">${ach}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--text-dark);">${data.total}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--success-green); font-weight: 600;">${data.completed}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: #D32F2F; font-weight: 600;">${data.cancelled}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--primary-brand); font-weight: 600;">${pct}%</td>
+                </tr>
+            `;
+        });
+        
+        achHtml += `</tbody></table>`;
+        acharyaTableContainer.innerHTML = achHtml;
+    }
+    
+    // Gana-wise Table
+    const ganaMap = {};
+    pakshaLogs.forEach(log => {
+        const gana = (log['गणः (Class/Gana)'] || '—').split(' + ')[0]; // Take first gana if combined
+        const subject = log['विषयः (Subject)'] || '—';
+        const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+        const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        
+        if (!ganaMap[gana]) {
+            ganaMap[gana] = { completed: 0, cancelled: 0, attendanceSum: 0, attendanceCount: 0 };
+        }
+        
+        if (desc.includes('रद्द') || desc.includes('cancelled')) {
+            ganaMap[gana].cancelled++;
+        } else {
+            ganaMap[gana].completed++;
+        }
+        
+        // Calculate attendance for this log
+        if (att && att !== '0') {
+            const presentList = att.split(',').map(s => s.trim()).filter(Boolean);
+            const expectedStudents = getExpectedStudents(gana, subject, 'Unknown', log['आचार्यः (Acharya)'] || '');
+            if (expectedStudents.length > 0) {
+                let presentCount = 0;
+                expectedStudents.forEach(s => {
+                    if (presentList.includes(s.name.toLowerCase())) presentCount++;
+                });
+                ganaMap[gana].attendanceSum += (presentCount / expectedStudents.length) * 100;
+                ganaMap[gana].attendanceCount++;
+            }
+        }
+    });
+    
+    const ganaTableContainer = document.getElementById('pakshaGanaTableContainer');
+    if (ganaTableContainer) {
+        let ganaHtml = `
+            <table class="report-table" style="width: 100%; min-width: 500px;">
+                <thead>
+                    <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-light);">
+                        <th style="padding: 12px 16px; text-align: left; font-weight: 600; color: var(--primary-brand);">गणः</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: var(--success-green);">सम्पन्नाः पाठाः</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: #D32F2F;">न जाताः पाठाः</th>
+                        <th style="padding: 12px 16px; text-align: center; font-weight: 600; color: var(--primary-brand);">औसत-उपस्थितिः</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+        
+        const ganaOrder = ['तपः', 'तेजः', 'ओजः', 'वर्चः', 'प्रेयः', 'श्रेयः', 'भ्राजः', 'यशः'];
+        ganaOrder.forEach(gana => {
+            const data = ganaMap[gana];
+            if (!data) return;
+            const avgAtt = data.attendanceCount > 0 ? (data.attendanceSum / data.attendanceCount).toFixed(1) : 'N/A';
+            ganaHtml += `
+                <tr style="border-bottom: 1px solid var(--border-light);">
+                    <td style="padding: 12px 16px; font-weight: 600; color: var(--text-dark); font-family: 'Playfair Display', serif;">${gana}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--success-green); font-weight: 600;">${data.completed}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: #D32F2F; font-weight: 600;">${data.cancelled}</td>
+                    <td style="padding: 12px 16px; text-align: center; color: var(--primary-brand); font-weight: 600;">${avgAtt}%</td>
+                </tr>
+            `;
+        });
+        
+        ganaHtml += `</tbody></table>`;
+        ganaTableContainer.innerHTML = ganaHtml;
+    }
+}
+
+function exportPakshaCSV() {
+    const pakshaSelect = document.getElementById('reportPakshaSelect');
+    if (!pakshaSelect) return;
+    
+    const pakshaId = pakshaSelect.value;
+    const paksha = PAKSHA_RANGES.find(p => p.id === pakshaId);
+    if (!paksha) return;
+    
+    const startDate = paksha.startDate;
+    const endDate = paksha.endDate;
+    
+    const pakshaLogs = fetchedLogs.filter(log => {
+        if (!log.normalizedDate) return false;
+        if (log.normalizedDate < startDate || log.normalizedDate > endDate) return false;
+        const gana = log['गणः (Class/Gana)'] || '';
+        const subject = log['विषयः (Subject)'] || '';
+        if (gana === 'इतरकार्यम्' || gana === 'दायित्वम्' || subject === 'इतरकार्यम्' || subject === 'दायित्वम्') return false;
+        return true;
+    });
+    
+    // Build CSV content with UTF-8 BOM for Sanskrit support in Excel
+    let csvContent = '\uFEFF'; // UTF-8 BOM
+    
+    // Acharya-wise section
+    csvContent += 'आचार्य-वार पाक्षिक सारांश (Acharya-wise Paksha Summary)\n';
+    csvContent += 'पक्षः (Paksha),' + paksha.label + '\n';
+    csvContent += 'आरम्भ-दिनाङ्कः,' + startDate + '\n';
+    csvContent += 'अन्तिम-दिनाङ्कः,' + endDate + '\n\n';
+    csvContent += 'आचार्यः,कुल-पाठाः,सम्पन्नम् (✓),न जातः (✗),पूर्णता %\n';
+    
+    const acharyaMap = {};
+    pakshaLogs.forEach(log => {
+        const ach = log['आचार्यः (Acharya)'] || '—';
+        const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+        const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        
+        if (!acharyaMap[ach]) {
+            acharyaMap[ach] = { total: 0, completed: 0, cancelled: 0 };
+        }
+        acharyaMap[ach].total++;
+        if (att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0') {
+            acharyaMap[ach].completed++;
+        } else if (desc.includes('रद्द') || desc.includes('cancelled')) {
+            acharyaMap[ach].cancelled++;
+        }
+    });
+    
+    Object.entries(acharyaMap).sort((a, b) => b[1].total - a[1].total).forEach(([ach, data]) => {
+        const pct = data.total > 0 ? ((data.completed / data.total) * 100).toFixed(1) : 0;
+        csvContent += `${ach},${data.total},${data.completed},${data.cancelled},${pct}%\n`;
+    });
+    
+    csvContent += '\n\nगण-वार पाक्षिक सारांश (Gana-wise Paksha Summary)\n';
+    csvContent += 'गणः,सम्पन्नाः पाठाः,न जाताः पाठाः,औसत-उपस्थितिः\n';
+    
+    const ganaMap = {};
+    pakshaLogs.forEach(log => {
+        const gana = (log['गणः (Class/Gana)'] || '—').split(' + ')[0];
+        const subject = log['विषयः (Subject)'] || '—';
+        const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+        const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+        
+        if (!ganaMap[gana]) {
+            ganaMap[gana] = { completed: 0, cancelled: 0, attendanceSum: 0, attendanceCount: 0 };
+        }
+        
+        if (desc.includes('रद्द') || desc.includes('cancelled')) {
+            ganaMap[gana].cancelled++;
+        } else {
+            ganaMap[gana].completed++;
+        }
+        
+        if (att && att !== '0') {
+            const presentList = att.split(',').map(s => s.trim()).filter(Boolean);
+            const expectedStudents = getExpectedStudents(gana, subject, 'Unknown', log['आचार्यः (Acharya)'] || '');
+            if (expectedStudents.length > 0) {
+                let presentCount = 0;
+                expectedStudents.forEach(s => {
+                    if (presentList.includes(s.name.toLowerCase())) presentCount++;
+                });
+                ganaMap[gana].attendanceSum += (presentCount / expectedStudents.length) * 100;
+                ganaMap[gana].attendanceCount++;
+            }
+        }
+    });
+    
+    const ganaOrder = ['तपः', 'तेजः', 'ओजः', 'वर्चः', 'प्रेयः', 'श्रेयः', 'भ्राजः', 'यशः'];
+    ganaOrder.forEach(gana => {
+        const data = ganaMap[gana];
+        if (!data) return;
+        const avgAtt = data.attendanceCount > 0 ? (data.attendanceSum / data.attendanceCount).toFixed(1) : 'N/A';
+        csvContent += `${gana},${data.completed},${data.cancelled},${avgAtt}%\n`;
+    });
+    
+    // Download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Paksha_Report_${pakshaId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('CSV निर्यातितम् (CSV exported)', 'success');
+}
+
+function exportPakshaPDF() {
+    const pakshaSelect = document.getElementById('reportPakshaSelect');
+    if (!pakshaSelect) return;
+    
+    const pakshaId = pakshaSelect.value;
+    const paksha = PAKSHA_RANGES.find(p => p.id === pakshaId);
+    if (!paksha) return;
+    
+    const startDate = paksha.startDate;
+    const endDate = paksha.endDate;
+    
+    const pakshaLogs = fetchedLogs.filter(log => {
+        if (!log.normalizedDate) return false;
+        if (log.normalizedDate < startDate || log.normalizedDate > endDate) return false;
+        const gana = log['गणः (Class/Gana)'] || '';
+        const subject = log['विषयः (Subject)'] || '';
+        if (gana === 'इतरकार्यम्' || gana === 'दायित्वम्' || subject === 'इतरकार्यम्' || subject === 'दायित्वम्') return false;
+        return true;
+    });
+    
+    // Generate print-ready HTML
+    const printWindow = window.open('', '_blank');
+    const todayStr = getSanskritDayAndDate(new Date().toISOString().split('T')[0]);
+    
+    printWindow.document.write(`
+        <html>
+        <head>
+            <title>पाक्षिक-प्रतिवेदनम् - ${paksha.label}</title>
+            <link href="https://fonts.googleapis.com/css2?family=Laila:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Tiro+Devanagari+Sanskrit:ital@0;1&display=swap" rel="stylesheet">
+            <style>
+                body { font-family: 'Laila', 'Tiro Devanagari Sanskrit', sans-serif; background: white; color: #1A1A2E; padding: 40px; margin: 0; }
+                .header { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid #8B261D; }
+                .header img { height: 80px; margin-bottom: 10px; }
+                .header h1 { color: #8B261D; font-family: 'Playfair Display', serif; margin: 0; font-size: 28px; }
+                .header h2 { color: #D95D16; font-family: 'Playfair Display', serif; margin: 10px 0 0; font-size: 20px; }
+                .meta { display: flex; justify-content: center; gap: 30px; margin-top: 15px; font-size: 14px; color: #4B5563; }
+                .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin: 30px 0; }
+                .kpi-card { background: #FAFAFA; border: 1px solid #EFEFEF; border-radius: 12px; padding: 20px; text-align: center; }
+                .kpi-card h4 { color: #6B7280; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 10px; font-family: 'Laila', sans-serif; }
+                .kpi-card .val { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; margin: 0; }
+                .kpi-card:nth-child(1) .val { color: #8B261D; }
+                .kpi-card:nth-child(2) .val { color: #2E7D32; }
+                .kpi-card:nth-child(3) .val { color: #D32F2F; }
+                .kpi-card:nth-child(4) .val { color: #D95D16; }
+                table { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 13px; }
+                th, td { padding: 10px 12px; text-align: center; border: 1px solid #E5E7EB; }
+                th { background: #F3F4F6; color: #8B261D; font-weight: 600; font-family: 'Laila', sans-serif; }
+                td { color: #2D2D3A; }
+                tr:nth-child(even) { background: #FAFAFA; }
+                .section-title { color: #8B261D; font-family: 'Playfair Display', serif; font-size: 20px; margin: 40px 0 15px; border-bottom: 2px solid #2E7D32; padding-bottom: 8px; }
+                .footer { margin-top: 50px; text-align: center; font-size: 12px; color: #9CA3AF; border-top: 1px solid #E5E7EB; padding-top: 20px; }
+                @media print { body { padding: 20px; } .no-print { display: none; } }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <img src="logo.png" alt="Logo" onerror="this.style.display='none'">
+                <h1>वेदविज्ञानगुरुकुलम्</h1>
+                <h2>पाक्षिक-प्रतिवेदनम् (Paksha Report)</h2>
+                <div class="meta">
+                    <span>पक्षः: ${paksha.label}</span>
+                    <span>आरम्भ: ${startDate} | अन्तिम: ${endDate}</span>
+                    <span>निर्मितः: ${todayStr}</span>
+                </div>
+            </div>
+            
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <h4>कार्यदिनानि (Working Days)</h4>
+                    <div class="val">${new Set(pakshaLogs.map(l => l.normalizedDate)).size}</div>
+                </div>
+                <div class="kpi-card">
+                    <h4>सम्पन्नाः पाठाः (Completed)</h4>
+                    <div class="val">${pakshaLogs.filter(l => {
+                        const att = (l['उपस्थिताः (Present)'] || '').toLowerCase();
+                        const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                        return att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0';
+                    }).length}</div>
+                </div>
+                <div class="kpi-card">
+                    <h4>न जाताः पाठाः (Cancelled)</h4>
+                    <div class="val">${pakshaLogs.filter(l => {
+                        const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                        return desc.includes('रद्द') || desc.includes('cancelled');
+                    }).length}</div>
+                </div>
+                <div class="kpi-card">
+                    <h4>समग्र-प्रतिशतम् (Completion %)</h4>
+                    <div class="val">${(
+                        (pakshaLogs.filter(l => {
+                            const att = (l['उपस्थिताः (Present)'] || '').toLowerCase();
+                            const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                            return att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0';
+                        }).length) / 
+                        (pakshaLogs.filter(l => {
+                            const att = (l['उपस्थिताः (Present)'] || '').toLowerCase();
+                            const desc = (l['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                            return (att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0') || 
+                                   (desc.includes('रद्द') || desc.includes('cancelled'));
+                        }).length || 1) * 100
+                    ).toFixed(1)}%</div>
+                </div>
+            </div>
+            
+            <h3 class="section-title">आचार्य-वार पाक्षिक सारांश</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>आचार्यः</th>
+                        <th>कुल-पाठाः</th>
+                        <th>सम्पन्नम् (✓)</th>
+                        <th>न जातः (✗)</th>
+                        <th>पूर्णता %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${(() => {
+                        const acharyaMap = {};
+                        pakshaLogs.forEach(log => {
+                            const ach = log['आचार्यः (Acharya)'] || '—';
+                            const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+                            const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                            if (!acharyaMap[ach]) acharyaMap[ach] = { total: 0, completed: 0, cancelled: 0 };
+                            acharyaMap[ach].total++;
+                            if (att && !desc.includes('रद्द') && !desc.includes('cancelled') && att !== '0') acharyaMap[ach].completed++;
+                            else if (desc.includes('रद्द') || desc.includes('cancelled')) acharyaMap[ach].cancelled++;
+                        });
+                        return Object.entries(acharyaMap).sort((a, b) => b[1].total - a[1].total).map(([ach, data]) => {
+                            const pct = data.total > 0 ? ((data.completed / data.total) * 100).toFixed(1) : 0;
+                            return `<tr><td style="text-align:left;font-weight:600;">${ach}</td><td>${data.total}</td><td style="color:#2E7D32;">${data.completed}</td><td style="color:#D32F2F;">${data.cancelled}</td><td style="color:#8B261D;font-weight:600;">${pct}%</td></tr>`;
+                        }).join('');
+                    })()}
+                </tbody>
+            </table>
+            
+            <h3 class="section-title">गण-वार पाक्षिक सारांश</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>गणः</th>
+                        <th>सम्पन्नाः पाठाः</th>
+                        <th>न जाताः पाठाः</th>
+                        <th>औसत-उपस्थितिः</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${(() => {
+                        const ganaMap = {};
+                        pakshaLogs.forEach(log => {
+                            const gana = (log['गणः (Class/Gana)'] || '—').split(' + ')[0];
+                            const subject = log['विषयः (Subject)'] || '—';
+                            const att = (log['उपस्थिताः (Present)'] || '').toLowerCase();
+                            const desc = (log['विवरणम् (Lesson Description)'] || '').toLowerCase();
+                            if (!ganaMap[gana]) ganaMap[gana] = { completed: 0, cancelled: 0, attendanceSum: 0, attendanceCount: 0 };
+                            if (desc.includes('रद्द') || desc.includes('cancelled')) ganaMap[gana].cancelled++;
+                            else ganaMap[gana].completed++;
+                            if (att && att !== '0') {
+                                const presentList = att.split(',').map(s => s.trim()).filter(Boolean);
+                                const expectedStudents = getExpectedStudents(gana, subject, 'Unknown', log['आचार्यः (Acharya)'] || '');
+                                if (expectedStudents.length > 0) {
+                                    let presentCount = 0;
+                                    expectedStudents.forEach(s => { if (presentList.includes(s.name.toLowerCase())) presentCount++; });
+                                    ganaMap[gana].attendanceSum += (presentCount / expectedStudents.length) * 100;
+                                    ganaMap[gana].attendanceCount++;
+                                }
+                            }
+                        });
+                        const ganaOrder = ['तपः', 'तेजः', 'ओजः', 'वर्चः', 'प्रेयः', 'श्रेयः', 'भ्राजः', 'यशः'];
+                        return ganaOrder.map(gana => {
+                            const data = ganaMap[gana];
+                            if (!data) return '';
+                            const avgAtt = data.attendanceCount > 0 ? (data.attendanceSum / data.attendanceCount).toFixed(1) : 'N/A';
+                            return `<tr><td style="text-align:left;font-weight:600;">${gana}</td><td style="color:#2E7D32;">${data.completed}</td><td style="color:#D32F2F;">${data.cancelled}</td><td style="color:#8B261D;font-weight:600;">${avgAtt}%</td></tr>`;
+                        }).join('');
+                    })()}
+                </tbody>
+            </table>
+            
+            <div class="footer">
+                वेदविज्ञानगुरुकुलम् — पाक्षिक-प्रतिवेदनम् | Generated on ${todayStr}
+            </div>
+        </body>
+        </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => printWindow.print(), 500);
 }
 
 function openAdminLogEntry() {
-    document.getElementById('mainTabs').style.display = 'none';
     showSection('entryFormSection');
     switchEntryTab('classes');
     document.getElementById('loggedInAcharya').innerText = "प्रबन्धकः (Admin Entry)";
     const dateInput = document.getElementById('dateInput');
-    dateInput.removeAttribute('readonly'); 
+    dateInput.removeAttribute('readonly');
     populateAdminClassDropdown(dateInput.value);
     document.getElementById('attendanceSection').style.display = "none";
     const msgContainer = document.getElementById('acharyaMessageContainer'); if(msgContainer) msgContainer.innerHTML = "";
     const avBanner = document.getElementById('avalokanamAlertBanner'); if(avBanner) avBanner.style.display = "none";
 }
 
-function openAdminModal() { 
-    if (isAdmin) { 
-        showSection('adminPanelView'); 
+function openAdminModal() {
+    if (isAdmin) {
+        showSection('adminPanelView');
         resetAdvancedFilters(); populateCMSDropdowns(); updateAdminAvalokanamUI();
-    } else { 
-        document.getElementById('adminModal').style.display = 'flex'; 
-    } 
+    } else {
+        showLoginGateway();
+        switchLoginTab('login');
+        updateRolePillSelection('.login-tab-panel:not([hidden]) .role-pills', 'admin');
+    }
 }
 
-function closeModals() { ['adminModal','loginModal','avalokanamModal'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; }); ['adminPin','acharyaPin','acharyaSelect'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; }); }
+function closeModals() {
+    ['adminModal','loginModal','avalokanamModal'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el) el.style.display = 'none';
+    });
+    ['adminPin','acharyaPin','acharyaSelect'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el) el.value = '';
+    });
+}
 
-function verifyAdmin() { const pin = document.getElementById('adminPin').value; if(pin === '9999') { isAdmin = true; closeModals(); document.getElementById('mainTabs').style.display = 'flex'; showSection('adminPanelView'); resetAdvancedFilters(); populateCMSDropdowns(); updateAdminAvalokanamUI(); } else { alert("असमीचीनः कूटशब्दः!"); } }
+function verifyAdmin() {
+    const pin = document.getElementById('loginPin').value;
+    const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+    const adminPass = settingsData['AdminPassword'] || '9999';
+    if (username === 'admin' && pin === String(adminPass).trim()) {
+        isAdmin = true;
+        currentLoggedIn = "Admin";
+        saveSession({ name: "Admin", role: 'admin', timestamp: Date.now() });
+        closeModals();
+        hideLoginGateway();
+        initializeApp();
+    } else {
+        alert("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
+    }
+}
 
-function getVocative(name) { if (name === "विष्णुः") return "विष्णो"; if (name === "सुब्रह्मण्य. आ.") return name; return name.replace(/ः$/, ''); }
+function getVocative(name) {
+    if (name === "विष्णुः") return "विष्णो";
+    if (name === "सुब्रह्मण्य. आ.") return name;
+    return name.replace(/ः$/, '');
+}
 
-function verifyAcharya() { const name = document.getElementById('acharyaSelect').value; const pin = document.getElementById('acharyaPin').value; if(!name) return alert("कृपया आचार्यं चिनोतु!"); if(acharyaPasswords[name] === pin) { closeModals(); isAdmin = false; currentLoggedIn = name; document.getElementById('mainTabs').style.display = 'none'; showSection('entryFormSection'); document.getElementById('loggedInAcharya').innerText = "स्वागतम्, " + getVocative(name); document.getElementById('dateInput').value = new Date().toISOString().split('T')[0]; document.getElementById('dateInput').setAttribute('readonly', 'true'); switchEntryTab('classes'); populateClassDropdown(name, document.getElementById('dateInput').value); renderAcharyaMessages(); checkFormHolidayState(); checkAndShowAvalokanamBanner(); checkAvalokanamVisibility(); } else { alert("असमीचीनः कूटशब्दः!"); } }
+function verifyAcharya() {
+    const name = document.getElementById('acharyaSelect').value;
+    const pin = document.getElementById('acharyaPin').value;
+    if(!name) return alert("कृपया आचार्यं चिनोतु!");
+    if(acharyaPasswords[name] === pin) {
+        closeModals();
+        isAdmin = false;
+        currentLoggedIn = name;
+        saveSession({ name: name, role: 'acharya', timestamp: Date.now() });
+        hideLoginGateway();
+        initializeApp();
+    } else {
+        alert("असमीचीनः कूटशब्दः!");
+    }
+}
 
-function logout() { currentLoggedIn = ""; isAdmin = false; document.getElementById('descriptionInput').value = ""; document.getElementById('attendanceSection').style.display="none"; const mbox = document.getElementById('acharyaMessageContainer'); if(mbox) mbox.innerHTML=""; goToDashboard(); }
+function logout() {
+    currentLoggedIn = "";
+    isAdmin = false;
+    clearSession();
+    document.getElementById('descriptionInput').value = "";
+    document.getElementById('attendanceSection').style.display="none";
+    const mbox = document.getElementById('acharyaMessageContainer');
+    if(mbox) mbox.innerHTML="";
+    closeModals();
+    showLoginGateway();
+}
 
 // ----------------------------------------------------
 // 📊 ಪಾಠೋಲ್ಲೇಖ ಪ್ರದರ್ಶಿನಿ (PRADARSHINI BOARD GENERATOR)
@@ -1619,3 +3849,1385 @@ window.downloadPradarshiniPDF = function() {
         btn.disabled = false;
     });
 };
+
+// ============================================================
+// EXAM DEPARTMENT (परीक्षा-विभागः) - Unified Exam Hub
+// ============================================================
+
+// Sabha configuration with years
+const EXAM_SABHAS = [
+    { id: 'vijaya', label: 'विजयसभा', year: '2026', icon: '🏆', hasData: true },
+    { id: 'sankranti', label: 'सङ्क्रान्तिसभा', year: '2027', icon: '☀️', hasData: false },
+    { id: 'yugadi', label: 'युगादिसभा', year: '2027', icon: '🌅', hasData: false }
+];
+
+function renderExamDeptLevel1() {
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    container.innerHTML = `
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 10px;">
+            ${EXAM_SABHAS.map(sabha => `
+                <div class="card" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; min-height: 200px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 32px;"
+                     onclick="renderExamDeptLevel2('${sabha.id}')"
+                     onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--shadow-medium)'"
+                     onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'">
+                    <div style="font-size: 4rem; margin-bottom: 16px;">${sabha.icon}</div>
+                    <h3 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0; font-size: 1.8rem;">${sabha.label}</h3>
+                    <span class="badge badge-gana" style="font-size: 0.9rem; padding: 8px 16px; background: ${sabha.hasData ? 'rgba(46,125,50,0.1)' : 'rgba(217,93,22,0.1)'}; color: ${sabha.hasData ? '#2E7D32' : 'var(--secondary-accent)'}; border-color: ${sabha.hasData ? '#2E7D32' : 'var(--secondary-accent)'};">
+                        ${sabha.hasData ? 'परिणाम उपलब्ध' : 'शीघ्रमेव आगमिष्यति'}
+                    </span>
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function renderExamDeptLevel2(sabhaId) {
+    const sabha = EXAM_SABHAS.find(s => s.id === sabhaId);
+    if (!sabha) return;
+    
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    updateExamDeptBreadcrumb([
+        { label: 'परीक्षा-विभागः', action: 'renderExamDeptLevel1()' },
+        { label: sabha.label, action: `renderExamDeptLevel2('${sabhaId}')` }
+    ]);
+    
+    const yearLabel = `${sabha.label} ${sabha.year}`;
+    
+    container.innerHTML = `
+        <div style="display: flex; justify-content: center; margin-bottom: 24px;">
+            <div class="card" style="cursor: ${sabha.hasData ? 'pointer' : 'default'}; transition: transform 0.2s, box-shadow 0.2s; min-width: 320px; text-align: center; padding: 40px 32px;"
+                 ${sabha.hasData ? `onclick="renderExamDeptLevel3('${sabhaId}')"` : ''}
+                 onmouseover="${sabha.hasData ? "this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--shadow-medium)'" : ''}"
+                 onmouseout="${sabha.hasData ? "this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'" : ''}">
+                <div style="font-size: 3rem; margin-bottom: 16px;">${sabha.icon}</div>
+                <h3 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0; font-size: 2rem;">${yearLabel}</h3>
+                <span class="badge badge-gana" style="font-size: 0.9rem; padding: 8px 16px; background: ${sabha.hasData ? 'rgba(46,125,50,0.1)' : 'rgba(217,93,22,0.1)'}; color: ${sabha.hasData ? '#2E7D32' : 'var(--secondary-accent)'}; border-color: ${sabha.hasData ? '#2E7D32' : 'var(--secondary-accent)'};">
+                    ${sabha.hasData ? 'क्लिक कुर्वन्तु परिणामाणि पश्यतुम्' : 'शीघ्रमेव आगमिष्यति'}
+                </span>
+                ${!sabha.hasData ? `
+                    <p style="margin-top: 16px; color: var(--text-muted); font-size: 0.9rem;">शास्त्रपरीक्षा-विवरणम् शीघ्रमेव अत्र उपलप्स्यते।</p>
+                ` : ''}
+            </div>
+        </div>
+    `;
+}
+
+function renderExamDeptLevel3(sabhaId) {
+    const sabha = EXAM_SABHAS.find(s => s.id === sabhaId);
+    if (!sabha || !sabha.hasData) return;
+    
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    updateExamDeptBreadcrumb([
+        { label: 'परीक्षा-विभागः', action: 'renderExamDeptLevel1()' },
+        { label: sabha.label, action: `renderExamDeptLevel2('${sabhaId}')` },
+        { label: `${sabha.label} ${sabha.year}`, action: null }
+    ]);
+    
+    // Load and display Veda Pareekshe results
+    renderExamResults(sabhaId);
+}
+
+function updateExamDeptBreadcrumb(items) {
+    const breadcrumb = document.getElementById('examDeptBreadcrumb');
+    if (!breadcrumb) return;
+    
+    breadcrumb.innerHTML = items.map((item, idx) => `
+        ${idx > 0 ? '<span style="color: var(--text-light); margin: 0 8px;">▸</span>' : ''}
+        ${item.action ? 
+            `<button class="btn-outline" style="padding: 4px 12px; font-size: 0.8rem; min-height: auto; background: none; border-color: var(--border-light); color: var(--primary-brand);" onclick="${item.action}">${item.label}</button>` :
+            `<span style="color: var(--text-dark); font-weight: 600;">${item.label}</span>`
+        }
+    `).join('');
+}
+
+function renderExamResults(sabhaId) {
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    const results = pareeksheData || [];
+    
+    if (results.length === 0) {
+        container.innerHTML = `
+            <div class="card" style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 4rem; margin-bottom: 20px;">📜</div>
+                <h3 style="color: var(--primary-brand); margin: 0 0 12px 0;">कोऽपि परीक्षा-फलं न लब्धम्</h3>
+                <p style="color: var(--text-muted); margin: 0;">परीक्षा-दत्तांशः अद्यापि अपलोड न कृतम्।</p>
+            </div>
+        `;
+        return;
+    }
+    
+    // Show Veda-Gana selection (Level 4)
+    renderExamVedaGanas(sabhaId, results);
+}
+
+function renderExamVedaGanas(sabhaId, results) {
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    const sabha = EXAM_SABHAS.find(s => s.id === sabhaId);
+    
+    // Extract unique Vedapatha from results
+    const vedapathaMap = {};
+    results.forEach(r => {
+        const vedapatha = r.Vedapatha || r.vedapatha || r.VedaPatha || r.vedapatha_name || 'अन्यः';
+        const studentName = r.Student || r.student || r.StudentName || 'Unknown';
+        if (!vedapathaMap[vedapatha]) {
+            vedapathaMap[vedapatha] = { students: new Set(), exams: [] };
+        }
+        vedapathaMap[vedapatha].students.add(studentName);
+        vedapathaMap[vedapatha].exams.push(r);
+    });
+    
+    updateExamDeptBreadcrumb([
+        { label: 'परीक्षा-विभागः', action: 'renderExamDeptLevel1()' },
+        { label: sabha.label, action: `renderExamDeptLevel2('${sabhaId}')` },
+        { label: `${sabha.label} ${sabha.year}`, action: `renderExamDeptLevel3('${sabhaId}')` },
+        { label: 'वेद-गणाः (Veda-Ganas)', action: null }
+    ]);
+    
+    const vedapathaEntries = Object.entries(vedapathaMap).sort((a, b) => b[1].students.size - a[1].students.size);
+    
+    container.innerHTML = `
+        <div class="card">
+            <h4 style="color: var(--primary-brand); margin: 0 0 20px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">
+                ${sabha.label} ${sabha.year} — वेद-गणाः (${vedapathaEntries.length} वेदपाठाः)
+            </h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+                ${vedapathaEntries.map(([vedapatha, data]) => `
+                    <div class="card" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; padding: 24px; text-align: center;"
+                         onclick="renderExamVedaGanaStudents('${escapeQuotes(sabhaId)}', '${escapeQuotes(vedapatha)}')"
+                         onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--shadow-medium)'"
+                         onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'">
+                        <div style="font-size: 3rem; margin-bottom: 12px;">📖</div>
+                        <h4 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0;">${vedapatha}</h4>
+                        <span class="badge badge-gana" style="font-size: 0.85rem; padding: 6px 12px;">
+                            ${data.students.size} छात्राः • ${data.exams.length} प्रविष्टयः
+                        </span>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function renderExamVedaGanaStudents(sabhaId, vedapatha) {
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    const sabha = EXAM_SABHAS.find(s => s.id === sabhaId);
+    const results = (pareeksheData || []).filter(r => {
+        const rVedapatha = r.Vedapatha || r.vedapatha || r.VedaPatha || r.vedapatha_name || 'अन्यः';
+        return rVedapatha === vedapatha;
+    });
+    
+    if (results.length === 0) {
+        container.innerHTML = `
+            <div class="card" style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 4rem; margin-bottom: 20px;">📜</div>
+                <h3 style="color: var(--primary-brand); margin: 0 0 12px 0;">कोऽपि परीक्षा-फलं न लब्धम्</h3>
+                <p style="color: var(--text-muted); margin: 0;">${vedapatha} कृते दत्तांशः न लब्धाः।</p>
+            </div>
+        `;
+        return;
+    }
+    
+    updateExamDeptBreadcrumb([
+        { label: 'परीक्षा-विभागः', action: 'renderExamDeptLevel1()' },
+        { label: sabha.label, action: `renderExamDeptLevel2('${sabhaId}')` },
+        { label: `${sabha.label} ${sabha.year}`, action: `renderExamDeptLevel3('${sabhaId}')` },
+        { label: 'वेद-गणाः', action: `renderExamVedaGanas('${sabhaId}')` },
+        { label: vedapatha, action: null }
+    ]);
+    
+    // Group by student
+    const studentResults = {};
+    results.forEach(r => {
+        const studentName = r.Student || r.student || r.StudentName || 'Unknown';
+        if (!studentResults[studentName]) studentResults[studentName] = [];
+        studentResults[studentName].push(r);
+    });
+    
+    // Calculate average percentage for each student and sort
+    const sortedStudents = Object.entries(studentResults).map(([studentName, exams]) => {
+        let totalObtained = 0, totalMax = 0;
+        exams.forEach(e => {
+            // Case-insensitive fallback for marks
+            const obtained = parseFloat(e.Total || e.total || e.Obtained || e.obtained || e.Total_Obtained || e.total_obtained || e.Marks || e.marks || e.Obtained_Marks || e.obtained_marks || 0);
+            const max = parseFloat(e.Max || e.max || e.Max_Marks || e.max_marks || 100);
+            if (!isNaN(obtained) && !isNaN(max) && max > 0) {
+                totalObtained += obtained;
+                totalMax += max;
+            }
+        });
+        const avgPct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 100) : 0;
+        return { studentName, exams, avgPct, totalObtained, totalMax };
+    }).sort((a, b) => b.avgPct - a.avgPct); // Sort by highest average % first
+    
+    container.innerHTML = `
+        <div class="card">
+            <h4 style="color: var(--primary-brand); margin: 0 0 20px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">
+                ${sabha.label} ${sabha.year} — ${vedapatha} (${sortedStudents.length} छात्राः)
+            </h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px;">
+                ${sortedStudents.map(({ studentName, exams, avgPct, totalObtained, totalMax }) => {
+                    const pctClass = avgPct >= 75 ? 'attendance-good' : avgPct >= 50 ? 'attendance-warn' : 'attendance-poor';
+                    const pctLabel = totalMax > 0 ? `${totalObtained}/${totalMax} (${avgPct}%)` : `${avgPct}%`;
+                    
+                    return `
+                        <div class="card" style="padding: 20px; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;"
+                             onclick="renderExamStudentDetail('${escapeQuotes(sabhaId)}', '${escapeQuotes(vedapatha)}', '${escapeQuotes(studentName)}')"
+                             onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-medium)'"
+                             onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+                                <div>
+                                    <h4 style="color: var(--primary-brand); margin: 0 0 4px 0; font-family: 'Playfair Display', serif;">${studentName}</h4>
+                                    <span style="font-size: 0.85rem; color: var(--text-muted);">${exams.length} परीक्षा-प्रविष्टयः</span>
+                                </div>
+                                <div class="student-attendance ${pctClass}" style="padding: 6px 12px; border-radius: var(--radius-pill); font-weight: 600;">
+                                    ${pctLabel}
+                                </div>
+                            </div>
+                            <div style="display: grid; gap: 8px; font-size: 0.85rem;">
+                                ${exams.map(e => {
+                                    const subject = e.Subject || e.subject || e.Exam_Subject || 'परीक्षा';
+                                    // Case-insensitive fallback for marks display
+                                    const obtained = e.Total || e.total || e.Obtained || e.obtained || e.Total_Obtained || e.total_obtained || e.Marks || e.marks || e.Obtained_Marks || e.obtained_marks || '-';
+                                    const max = e.Max || e.max || e.Max_Marks || e.max_marks || '-';
+                                    const pct = e.Percentage || e.percentage || e.Pct || e.pct || '-';
+                                    const examiner = e.Examiner || e.examiner || '-';
+                                    return `<div style="display: flex; justify-content: space-between; padding: 8px; background: var(--bg-secondary); border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+                                        <span>${subject} <span style="color: var(--text-muted);">(${examiner})</span></span>
+                                        <span style="font-weight: 600;">${obtained}/${max} (${pct}%)</span>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                            <div style="margin-top: 12px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--text-muted);">
+                                <span>विवरणं पश्यतु →</span>
+                                <button class="btn-primary" onclick="event.stopPropagation(); viewExamStudentReport('${escapeQuotes(studentName)}')" style="background: var(--primary-brand); ${isAdmin ? '' : 'display: none;'} padding: 6px 12px; font-size: 0.75rem;">👁️ विस्तृतं</button>
+                                <button class="btn-primary" onclick="event.stopPropagation(); downloadExamStudentPDF('${escapeQuotes(studentName)}')" style="background: #1565C0; ${isAdmin ? '' : 'display: none;'} padding: 6px 12px; font-size: 0.75rem;">📥 PDF</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        </div>
+    `;
+}
+ 
+// ============================================================
+// EXAM STUDENT DETAIL VIEW (In-Page)
+// ============================================================
+ 
+function renderExamStudentDetail(sabhaId, vedapatha, studentName) {
+    const container = document.getElementById('examDeptContent');
+    if (!container) return;
+    
+    const sabha = EXAM_SABHAS.find(s => s.id === sabhaId);
+    const results = (pareeksheData || []).filter(r => {
+        const rVedapatha = r.Vedapatha || r.vedapatha || r.VedaPatha || r.vedapatha_name || 'अन्यः';
+        const rStudent = r.Student || r.student || r.StudentName || 'Unknown';
+        return rVedapatha === vedapatha && window.matchStudentNames(rStudent, studentName);
+    });
+    
+    if (results.length === 0) {
+        container.innerHTML = `
+            <div class="card" style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 4rem; margin-bottom: 20px;">📜</div>
+                <h3 style="color: var(--primary-brand); margin: 0 0 12px 0;">कोऽपि परीक्षा-फलं न लब्धम्</h3>
+                <p style="color: var(--text-muted); margin: 0;">${studentName} कृते दत्तांशः न लब्धाः।</p>
+            </div>
+        `;
+        return;
+    }
+    
+    updateExamDeptBreadcrumb([
+        { label: 'परीक्षा-विभागः', action: 'renderExamDeptLevel1()' },
+        { label: sabha.label, action: `renderExamDeptLevel2('${sabhaId}')` },
+        { label: `${sabha.label} ${sabha.year}`, action: `renderExamDeptLevel3('${sabhaId}')` },
+        { label: 'वेद-गणाः', action: `renderExamVedaGanas('${sabhaId}')` },
+        { label: vedapatha, action: `renderExamVedaGanaStudents('${escapeQuotes(sabhaId)}', '${escapeQuotes(vedapatha)}')` },
+        { label: studentName, action: null }
+    ]);
+    
+    // Calculate overall totals
+    let totalObtained = 0, totalMax = 0;
+    results.forEach(r => {
+        const obtained = parseFloat(r.Total || r.total || r.Obtained || r.obtained || r.Total_Obtained || r.total_obtained || r.Marks || r.marks || r.Obtained_Marks || r.obtained_marks || 0);
+        const max = parseFloat(r.Max || r.max || r.Max_Marks || r.max_marks || 100);
+        if (!isNaN(obtained) && !isNaN(max) && max > 0) {
+            totalObtained += obtained;
+            totalMax += max;
+        }
+    });
+    const overallPct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 100) : 0;
+    const pctClass = overallPct >= 75 ? 'attendance-good' : overallPct >= 50 ? 'attendance-warn' : 'attendance-poor';
+    
+    // Group by examiner
+    const examinerMap = {};
+    results.forEach(r => {
+        const examiner = r.Examiner || r.examiner || 'Examiner 1';
+        if (!examinerMap[examiner]) examinerMap[examiner] = [];
+        examinerMap[examiner].push(r);
+    });
+    
+    // Helper to parse Subjects_JSON safely
+    function parseSubjectsJSON(r) {
+        const jsonStr = r.Subjects_JSON || r.subjects_json || r.Subjects || r.subjects;
+        if (!jsonStr) return [];
+        try {
+            const parsed = JSON.parse(jsonStr);
+            if (Array.isArray(parsed)) return parsed;
+            if (typeof parsed === 'object' && parsed !== null) return Object.entries(parsed).map(([k, v]) => ({ name: k, obtained: v.obtained || v.marks || v.score || 0, max: v.max || v.maxMarks || 100 }));
+        } catch (e) {
+            return [];
+        }
+        return [];
+    }
+    
+    // Helper to get qualitative metrics
+    function getQualitative(r, key) {
+        return r[key] || r[key.toLowerCase()] || r[key.charAt(0).toUpperCase() + key.slice(1)] || '-';
+    }
+    
+    container.innerHTML = `
+        <div class="card" style="max-width: 900px; margin: 0 auto;">
+            <!-- Back Button -->
+            <div style="margin-bottom: 20px;">
+                <button class="btn-outline" onclick="renderExamVedaGanaStudents('${escapeQuotes(sabhaId)}', '${escapeQuotes(vedapatha)}')" style="padding: 8px 16px; font-size: 0.85rem; min-height: auto;">
+                    ← छात्र-सूची (Back to Students)
+                </button>
+            </div>
+            
+            <!-- Header Summary Card -->
+            <div class="card" style="background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); border: 1px solid var(--border-light); margin-bottom: 24px; padding: 24px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+                    <div>
+                        <h3 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0; font-size: 1.8rem;">${studentName}</h3>
+                        <span class="badge badge-vedapatha" style="font-size: 0.85rem; padding: 6px 12px;">${vedapatha}</span>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px;">समग्र अंक (Overall Score)</div>
+                        <div class="student-attendance ${pctClass}" style="display: inline-block; padding: 10px 20px; border-radius: var(--radius-pill); font-weight: 700; font-size: 1.2rem;">
+                            ${totalObtained}/${totalMax} (${overallPct}%)
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Examiner-wise Breakdown -->
+            ${Object.entries(examinerMap).map(([examiner, exams]) => {
+                // Calculate examiner totals
+                let exObtained = 0, exMax = 0;
+                exams.forEach(e => {
+                    const obtained = parseFloat(e.Total || e.total || e.Obtained || e.obtained || e.Total_Obtained || e.total_obtained || e.Marks || e.marks || e.Obtained_Marks || e.obtained_marks || 0);
+                    const max = parseFloat(e.Max || e.max || e.Max_Marks || e.max_marks || 100);
+                    if (!isNaN(obtained) && !isNaN(max) && max > 0) {
+                        exObtained += obtained;
+                        exMax += max;
+                    }
+                });
+                const exPct = exMax > 0 ? Math.round((exObtained / exMax) * 100) : 0;
+                
+                // Get qualitative metrics from first exam record
+                const firstExam = exams[0];
+                const abhivyakti = getQualitative(firstExam, 'Abhivyakti') || getQualitative(firstExam, 'abhivyakti');
+                const uchcharane = getQualitative(firstExam, 'Uchcharane') || getQualitative(firstExam, 'uchcharane');
+                const remarks = firstExam.Remarks || firstExam.remarks || firstExam.Tippani || firstExam.tippani || '';
+                
+                return `
+                    <div class="card" style="margin-bottom: 24px; padding: 24px;">
+                        <!-- Examiner Header -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border-light);">
+                            <div>
+                                <h4 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 4px 0;">${examiner}</h4>
+                                <span style="font-size: 0.85rem; color: var(--text-muted);">${exams.length} विषयप्रविष्टयः</span>
+                            </div>
+                            <div style="text-align: right;">
+                                <div class="student-attendance ${exPct >= 75 ? 'attendance-good' : exPct >= 50 ? 'attendance-warn' : 'attendance-poor'}" style="padding: 8px 16px; border-radius: var(--radius-pill); font-weight: 600;">
+                                    ${exObtained}/${exMax} (${exPct}%)
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Subject-wise Marks Table -->
+                        <div style="overflow-x: auto; margin-bottom: 16px;">
+                            <table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 0.85rem;">
+                                <thead>
+                                    <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-light);">
+                                        <th style="padding: 12px; text-align: left; font-weight: 600; color: var(--primary-brand);">विषयः (Subject)</th>
+                                        <th style="padding: 12px; text-align: center; font-weight: 600; color: var(--primary-brand);">प्राप्तम् (Obtained)</th>
+                                        <th style="padding: 12px; text-align: center; font-weight: 600; color: var(--primary-brand);">अधिकतम (Max)</th>
+                                        <th style="padding: 12px; text-align: center; font-weight: 600; color: var(--primary-brand);">प्रतिशतम् (%)</th>
+                                        <th style="padding: 12px; text-align: center; font-weight: 600; color: var(--primary-brand);">प्रगति</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${exams.map(e => {
+                                        const subjects = parseSubjectsJSON(e);
+                                        if (subjects.length > 0) {
+                                            return subjects.map(s => {
+                                                const obtained = s.obtained || s.marks || s.score || 0;
+                                                const max = s.max || s.maxMarks || 100;
+                                                const pct = max > 0 ? Math.round((obtained / max) * 100) : 0;
+                                                const pctClass = pct >= 75 ? 'attendance-good' : pct >= 50 ? 'attendance-warn' : 'attendance-poor';
+                                                return `
+                                                    <tr style="border-bottom: 1px solid var(--border-light);">
+                                                        <td style="padding: 10px 12px; font-weight: 500; color: var(--text-dark);">${s.name}</td>
+                                                        <td style="padding: 10px 12px; text-align: center; color: var(--text-dark);">${obtained}</td>
+                                                        <td style="padding: 10px 12px; text-align: center; color: var(--text-muted);">${max}</td>
+                                                        <td style="padding: 10px 12px; text-align: center;">
+                                                            <span class="student-attendance ${pctClass}" style="padding: 4px 10px; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.8rem;">${pct}%</span>
+                                                        </td>
+                                                        <td style="padding: 10px 12px; text-align: center;">
+                                                            <div style="height: 6px; background: var(--border-light); border-radius: 3px; overflow: hidden; display: inline-block; width: 80px;">
+                                                                <div style="height: 100%; width: ${pct}%; background: ${pct >= 75 ? 'linear-gradient(90deg, #2E7D32, #4CAF50)' : pct >= 50 ? 'linear-gradient(90deg, #D95D16, #F57C00)' : 'linear-gradient(90deg, #8B261D, #A63329)'}; border-radius: 3px; transition: width 0.3s ease;"></div>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                `;
+                                            }).join('');
+                                        } else {
+                                            // Fallback: use top-level marks if no Subjects_JSON
+                                            const subject = e.Subject || e.subject || e.Exam_Subject || 'परीक्षा';
+                                            const obtained = e.Total || e.total || e.Obtained || e.obtained || e.Total_Obtained || e.total_obtained || e.Marks || e.marks || e.Obtained_Marks || e.obtained_marks || '-';
+                                            const max = e.Max || e.max || e.Max_Marks || e.max_marks || '-';
+                                            const pct = e.Percentage || e.percentage || e.Pct || e.pct || '-';
+                                            let pctNum = 0;
+                                            if (typeof obtained === 'number' && typeof max === 'number' && max > 0) {
+                                                pctNum = Math.round((obtained / max) * 100);
+                                            } else if (typeof pct === 'string' && pct.includes('%')) {
+                                                pctNum = parseInt(pct);
+                                            }
+                                            const pctClass = pctNum >= 75 ? 'attendance-good' : pctNum >= 50 ? 'attendance-warn' : 'attendance-poor';
+                                            return `
+                                                <tr style="border-bottom: 1px solid var(--border-light);">
+                                                    <td style="padding: 10px 12px; font-weight: 500; color: var(--text-dark);">${subject}</td>
+                                                    <td style="padding: 10px 12px; text-align: center; color: var(--text-dark);">${obtained}</td>
+                                                    <td style="padding: 10px 12px; text-align: center; color: var(--text-muted);">${max}</td>
+                                                    <td style="padding: 10px 12px; text-align: center;">
+                                                        <span class="student-attendance ${pctClass}" style="padding: 4px 10px; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.8rem;">${pct}</span>
+                                                    </td>
+                                                    <td style="padding: 10px 12px; text-align: center;">
+                                                        <div style="height: 6px; background: var(--border-light); border-radius: 3px; overflow: hidden; display: inline-block; width: 80px;">
+                                                            <div style="height: 100%; width: ${pctNum}%; background: ${pctNum >= 75 ? 'linear-gradient(90deg, #2E7D32, #4CAF50)' : pctNum >= 50 ? 'linear-gradient(90deg, #D95D16, #F57C00)' : 'linear-gradient(90deg, #8B261D, #A63329)'}; border-radius: 3px;"></div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            `;
+                                        }
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Qualitative Metrics Row -->
+                        <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; padding: 12px; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                            <div style="flex: 1; min-width: 180px; padding: 12px; background: white; border-radius: var(--radius-sm); border: 1px solid var(--border-light); text-align: center;">
+                                <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">अभिव्यक्तिः</div>
+                                <div style="font-size: 1.2rem; font-weight: 700; color: var(--primary-brand); font-family: 'Playfair Display', serif;">${abhivyakti}/10</div>
+                            </div>
+                            <div style="flex: 1; min-width: 180px; padding: 12px; background: white; border-radius: var(--radius-sm); border: 1px solid var(--border-light); text-align: center;">
+                                <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">उच्चारणम्</div>
+                                <div style="font-size: 1.2rem; font-weight: 700; color: var(--secondary-accent); font-family: 'Playfair Display', serif;">${uchcharane}/20</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Remarks -->
+                        ${remarks ? `
+                            <div style="background: #FDFBF7; border-left: 4px solid var(--primary-brand); padding: 16px; border-radius: var(--radius-sm); margin-top: 12px;">
+                                <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">टिप्पणी (Remarks)</div>
+                                <div style="color: var(--text-dark); line-height: 1.6; font-size: 0.9rem;">${remarks}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('')}
+            
+            <!-- Admin-only Print/Download -->
+            ${isAdmin ? `
+                <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-light); display: flex; gap: 12px; justify-content: flex-end;">
+                    <button class="btn-primary" onclick="viewExamStudentReport('${escapeQuotes(studentName)}')" style="background: var(--primary-brand);">
+                        👁️ पूर्ण-विस्तृतं पश्यतु
+                    </button>
+                    <button class="btn-primary" onclick="downloadExamStudentPDF('${escapeQuotes(studentName)}')" style="background: #1565C0;">
+                        📥 PDF अवतरयतु
+                    </button>
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
+function viewExamStudentReport(studentName) {
+    // Find student's gana
+    const student = studentsData.find(s => window.matchStudentNames(s.name, studentName));
+    const gana = student ? student.gana : '';
+    viewStudentReport(studentName, gana);
+}
+
+function downloadExamStudentPDF(studentName) {
+    // Find student's gana
+    const student = studentsData.find(s => window.matchStudentNames(s.name, studentName));
+    const gana = student ? student.gana : '';
+    downloadStudentPDF(studentName, gana);
+}
+
+// ============================================================
+// SATRAVALOKANAM (सत्रावलोकनम्) - Unified Semester Evaluation
+// ============================================================
+
+function renderSatravalokanamStep1() {
+    const container = document.getElementById('satravalokanamContent');
+    if (!container) return;
+    
+    updateSatravalokanamBreadcrumb([
+        { label: 'सत्रावलोकनम्', action: null }
+    ]);
+    
+    // Get unique ganas from studentsData
+    const ganas = [...new Set(studentsData.map(s => s.gana).filter(Boolean))].sort();
+    
+    container.innerHTML = `
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+            ${ganas.map(gana => {
+                const studentCount = studentsData.filter(s => s.gana === gana).length;
+                return `
+                    <div class="card" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; text-align: center; padding: 24px;"
+                         onclick="renderSatravalokanamStep2('${gana}')"
+                         onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--shadow-medium)'"
+                         onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'">
+                        <div style="font-size: 3rem; margin-bottom: 12px;">📚</div>
+                        <h3 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0;">${gana}</h3>
+                        <span class="badge badge-gana" style="font-size: 0.85rem;">${studentCount} छात्राः</span>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+    `;
+}
+
+function renderSatravalokanamStep2(gana) {
+    const container = document.getElementById('satravalokanamContent');
+    if (!container) return;
+    
+    updateSatravalokanamBreadcrumb([
+        { label: 'सत्रावलोकनम्', action: 'renderSatravalokanamStep1()' },
+        { label: `गणः ${gana}`, action: null }
+    ]);
+    
+    const students = studentsData.filter(s => s.gana === gana);
+    
+    container.innerHTML = `
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px;">
+            ${students.map(st => `
+                <div class="card" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; padding: 20px;"
+                     onclick="renderSatravalokanamStep3('${escapeQuotes(st.name)}', '${escapeQuotes(gana)}')"
+                     onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='var(--shadow-medium)'"
+                     onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='var(--shadow-soft)'">
+                    <div style="font-size: 2.5rem; margin-bottom: 12px;">🎓</div>
+                    <h4 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0;">${st.name}</h4>
+                    <span class="badge badge-vibhaga" style="font-size: 0.75rem;">${st.vibhaga || '—'}</span>
+                    ${st.vedapatha ? `<span class="badge badge-vedapatha" style="font-size: 0.7rem; margin-left: 8px;">${st.vedapatha}</span>` : ''}
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function renderSatravalokanamStep3(studentName, gana) {
+    const container = document.getElementById('satravalokanamContent');
+    if (!container) return;
+    
+    const student = studentsData.find(s => window.matchStudentNames(s.name, studentName));
+    
+    updateSatravalokanamBreadcrumb([
+        { label: 'सत्रावलोकनम्', action: 'renderSatravalokanamStep1()' },
+        { label: `गणः ${gana}`, action: `renderSatravalokanamStep2('${gana}')` },
+        { label: studentName, action: null }
+    ]);
+    
+    // Get Avalokanam data for this student
+    const avalRecords = avalokanamData.filter(a => 
+        window.matchStudentNames(a.Student || a.student || a.StudentName, studentName)
+    );
+    
+    // Get Charitrya data for this student
+    const charRecords = charitryaData.filter(c => 
+        window.matchStudentNames(c.Student || c.student || c.StudentName, studentName)
+    );
+    
+    container.innerHTML = `
+        <div class="card" style="padding: 24px;">
+            <!-- Student Header -->
+            <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--border-light);">
+                <div style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-brand), var(--secondary-accent)); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 2.5rem; font-weight: 600; flex-shrink: 0;">
+                    ${studentName.charAt(0)}
+                </div>
+                <div style="flex: 1;">
+                    <h3 style="color: var(--primary-brand); font-family: 'Playfair Display', serif; margin: 0 0 8px 0;">${studentName}</h3>
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <span class="badge badge-gana">गणः: ${gana}</span>
+                        <span class="badge badge-vibhaga">विभागः: ${student?.vibhaga || '—'}</span>
+                        ${student?.vedapatha ? `<span class="badge badge-vedapatha">वेदपाठः: ${student.vedapatha}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- विषयावलोकनम् (Subject Evaluations) -->
+            <div style="margin-bottom: 24px;">
+                <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">📝 विषयावलोकनम् (Subject Evaluations)</h4>
+                ${avalRecords.length > 0 ? `
+                    <div style="display: grid; gap: 12px;">
+                        ${avalRecords.map(a => `
+                            <div style="background: var(--bg-secondary); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                                    <div>
+                                        <strong style="color: var(--text-dark); font-size: 1.05rem;">${a.Subject || a.subject || 'विषयः'}</strong>
+                                        <span style="margin-left: 12px; color: var(--text-muted); font-size: 0.85rem;">आचार्यः: ${a.Acharya || a.acharya || '—'}</span>
+                                    </div>
+                                    <span style="color: var(--secondary-accent); font-weight: 600;">पक्षः: ${a.Paksha || a.paksha || '—'}</span>
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; font-size: 0.9rem;">
+                                    ${a.Lekhanam || a.lekhanam ? `<div><span style="color: var(--text-muted);">लेखनम्:</span> <strong>${a.Lekhanam || a.lekhanam}</strong></div>` : ''}
+                                    ${a.Anuvadah || a.anuvadah ? `<div><span style="color: var(--text-muted);">अनुवादः:</span> <strong>${a.Anuvadah || a.anuvadah}</strong></div>` : ''}
+                                    ${a.Sahabhagita || a.sahabhagita ? `<div><span style="color: var(--text-muted);">सहभागिता:</span> <strong>${a.Sahabhagita || a.sahabhagita}</strong></div>` : ''}
+                                </div>
+                                ${a.Tippani || a.tippani ? `<div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light); color: var(--text-muted);"><strong>टिप्पणी:</strong> ${a.Tippani || a.tippani}</div>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <div style="text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px dashed var(--border-light);">
+                        <p>कोऽपि विषयावलोकनं न लब्धम् (No subject evaluations found)</p>
+                    </div>
+                `}
+            </div>
+            
+            <!-- चारित्र्यावलोकनम् (Character Evaluations) -->
+            <div>
+                <h4 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--success-green); padding-bottom: 8px;">🧘 चारित्र्यावलोकनम् (Character Evaluations)</h4>
+                ${charRecords.length > 0 ? `
+                    <div style="display: grid; gap: 16px;">
+                        ${charRecords.map((c, idx) => `
+                            <div style="background: var(--bg-secondary); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border-light);">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                                    <h5 style="color: var(--text-dark); margin: 0; font-family: 'Playfair Display', serif;">पक्षः: ${c.Paksha || c.paksha || `पक्षः ${idx + 1}`}</h5>
+                                    <span style="color: var(--text-muted); font-size: 0.8rem;">गणाचार्यः: ${c.Ganacharya || c.ganacharya || c.Acharya || '—'}</span>
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px;">
+                                    ${Object.entries(c).filter(([k, v]) => 
+                                        (k.startsWith('q') || k.startsWith('Q')) && v && String(v).trim() !== '' && String(v).trim() !== '-'
+                                    ).map(([q, ans]) => `
+                                        <div style="padding: 12px; background: white; border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+                                            <div style="color: var(--primary-brand); font-weight: 600; font-size: 0.85rem; margin-bottom: 4px;">${q.toUpperCase()}</div>
+                                            <div style="color: var(--text-dark); font-size: 0.9rem; line-height: 1.5;">${ans}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <div style="text-align: center; padding: 40px; color: var(--text-muted); background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px dashed var(--border-light);">
+                        <p>कोऽपि चारित्र्यावलोकनं न लब्धम् (No character evaluations found)</p>
+                    </div>
+                `}
+            </div>
+            
+            <!-- Admin-only Download/Print -->
+            ${isAdmin ? `
+                <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-light); display: flex; gap: 12px; justify-content: flex-end;">
+                    <button class="btn-primary" onclick="viewStudentReport('${escapeQuotes(studentName)}', '${escapeQuotes(gana)}')" style="background: var(--primary-brand);">
+                        👁️ अवलोकन-पत्रं पश्यतु
+                    </button>
+                    <button class="btn-primary" onclick="downloadStudentPDF('${escapeQuotes(studentName)}', '${escapeQuotes(gana)}')" style="background: #1565C0;">
+                        📥 PDF अवतरयतु
+                    </button>
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
+function updateSatravalokanamBreadcrumb(items) {
+    const breadcrumb = document.getElementById('satravalokanamBreadcrumb');
+    if (!breadcrumb) return;
+    
+    breadcrumb.innerHTML = items.map((item, idx) => `
+        ${idx > 0 ? '<span style="color: var(--text-light); margin: 0 8px;">▸</span>' : ''}
+        ${item.action ? 
+            `<button class="btn-outline" style="padding: 4px 12px; font-size: 0.8rem; min-height: auto; background: none; border-color: var(--border-light); color: var(--primary-brand);" onclick="${item.action}">${item.label}</button>` :
+            `<span style="color: var(--text-dark); font-weight: 600;">${item.label}</span>`
+        }
+    `).join('');
+}
+
+// ============================================================
+// ACHARYA LIVING CV & QUALITY PERFORMANCE PORTFOLIO
+// ============================================================
+
+function initAcharyaProfileView() {
+    const isAdminUser = isAdmin === true;
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const selectEl = document.getElementById('profileAcharyaSelect');
+    const cvTab = document.getElementById('cvTabContent');
+    const contribTab = document.getElementById('contribTabContent');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    
+    // Wire up sub-tab switching
+    if (cvTabBtn) cvTabBtn.onclick = () => switchAcharyaProfileSubTab('cv');
+    if (contribTabBtn) contribTabBtn.onclick = () => switchAcharyaProfileSubTab('contributions');
+    
+    // Reset to CV tab
+    switchAcharyaProfileSubTab('cv');
+    
+    if (isAdminUser) {
+        if (adminWrap) adminWrap.style.display = 'block';
+        if (selectEl) {
+            selectEl.innerHTML = '<option value="">-- आचार्यं चिनोतु (Select Acharya) --</option>';
+            acharyasData.forEach(a => {
+                if (a.Name && a.Name.trim()) {
+                    const opt = document.createElement('option');
+                    opt.value = a.Name;
+                    opt.textContent = a.Name;
+                    selectEl.appendChild(opt);
+                }
+            });
+            selectEl.onchange = () => loadAcharyaProfile();
+        }
+    } else {
+        if (adminWrap) adminWrap.style.display = 'none';
+        // Lock to current logged-in acharya
+        loadAcharyaProfile(currentLoggedIn);
+    }
+}
+
+function switchAcharyaProfileSubTab(subtab) {
+    const cvTab = document.getElementById('cvTabContent');
+    const contribTab = document.getElementById('contribTabContent');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    
+    if (subtab === 'cv') {
+        if (cvTab) cvTab.style.display = 'block';
+        if (contribTab) contribTab.style.display = 'none';
+        if (cvTabBtn) cvTabBtn.classList.add('active');
+        if (contribTabBtn) contribTabBtn.classList.remove('active');
+    } else {
+        if (cvTab) cvTab.style.display = 'none';
+        if (contribTab) contribTab.style.display = 'block';
+        if (cvTabBtn) cvTabBtn.classList.remove('active');
+        if (contribTabBtn) contribTabBtn.classList.add('active');
+    }
+}
+
+function loadAcharyaProfile(targetAcharyaName) {
+    const acharyaName = targetAcharyaName || (isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn);
+    if (!acharyaName) return;
+    
+    // Calculate and render metrics
+    renderProfileMetrics(acharyaName);
+    
+    // Render CV
+    renderAcharyaCV(acharyaName);
+    
+    // Render Contributions
+    renderContributionsList(acharyaName);
+}
+
+function renderProfileMetrics(acharyaName) {
+    const lessonsEl = document.getElementById('cvMetricLessons');
+    const syllabusEl = document.getElementById('cvMetricSyllabus');
+    const contribEl = document.getElementById('cvMetricContributions');
+    
+    if (!lessonsEl || !syllabusEl || !contribEl) return;
+    
+    // 1. Total Lessons Logged
+    const totalLessons = (fetchedLogs || []).filter(l => 
+        (l['आचार्यः (Acharya)'] || l.Acharya || '') === acharyaName
+    ).length;
+    lessonsEl.textContent = totalLessons || 0;
+    
+    // 2. Syllabus Completion %
+    let syllabusPct = 0;
+    const achTimetable = timetableData[acharyaName] || [];
+    if (achTimetable.length > 0) {
+        const subjectKeys = [...new Set(achTimetable.map(t => makeKey(acharyaName, t.gana, t.subject)))];
+        let total = 0, completed = 0;
+        const syllabus = getSyllabusData();
+        subjectKeys.forEach(key => {
+            const entries = syllabus[key] || [];
+            total += entries.length;
+            completed += entries.filter(e => e.completed === true).length;
+        });
+        syllabusPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    }
+    syllabusEl.textContent = syllabusPct + '%';
+    
+    // 3. Contributions: Verified / Total
+    const contribs = (acharyaContributionsData || []).filter(c => 
+        (c.Acharya || c.acharya || '') === acharyaName
+    );
+    const verified = contribs.filter(c => (c.Status || c.status || '').toLowerCase() === 'verified').length;
+    contribEl.textContent = `${verified} / ${contribs.length}`;
+}
+
+function renderAcharyaCV(acharyaName) {
+    const container = document.getElementById('cvDisplayContainer');
+    if (!container) return;
+    
+    // Find acharya basic info
+    const acharyaInfo = (acharyasData || []).find(a => a.Name === acharyaName) || {};
+    const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === acharyaName) || {};
+    
+    // Teaching portfolio from timetable
+    const achTimetable = timetableData[acharyaName] || [];
+    const ganas = [...new Set(achTimetable.map(t => t.gana).filter(Boolean))];
+    const subjects = [...new Set(achTimetable.map(t => t.subject).filter(Boolean))];
+    
+    // Verified contributions
+    const verifiedContribs = (acharyaContributionsData || []).filter(c => 
+        (c.Acharya || c.acharya || '') === acharyaName && 
+        (c.Status || c.status || '').toLowerCase() === 'verified'
+    );
+    
+    const html = `
+        <div style="font-family: 'Playfair Display', serif; color: #2C1414; line-height: 1.7;">
+            <!-- Header -->
+            <div style="text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid #8B261D;">
+                <h1 style="margin: 0 0 8px 0; font-size: 2.2rem; color: #8B261D;">${acharyaName}</h1>
+                <div style="color: #D95D16; font-weight: 600; font-size: 1.1rem;">${cvInfo.Designation || cvInfo.designation || 'आचार्यः (Acharya)'}</div>
+                <div style="color: var(--text-muted); font-size: 0.95rem; margin-top: 4px;">${acharyaInfo.Email || acharyaInfo.email || ''} | ${acharyaInfo.Vedapatha_Mapping || acharyaInfo.vedapatha_mapping || '—'}</div>
+            </div>
+            
+            <!-- Specialization & Bio -->
+            ${cvInfo.Specialization || cvInfo.specialization ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">विशेषीकरणम् (Specialization)</h3>
+                    <p style="margin: 0; color: var(--text-dark);">${cvInfo.Specialization || cvInfo.specialization}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Bio || cvInfo.bio ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">परिचयः (Bio)</h3>
+                    <p style="margin: 0; color: var(--text-dark);">${cvInfo.Bio || cvInfo.bio}</p>
+                </div>
+            ` : ''}
+            
+            <!-- Education -->
+            ${cvInfo.Education || cvInfo.education ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">शैक्षिक-योग्यताः (Education)</h3>
+                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Education || cvInfo.education}</div>
+                </div>
+            ` : ''}
+            
+            <!-- Experience -->
+            ${cvInfo.Experience || cvInfo.experience ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">अनुभवः (Experience)</h3>
+                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Experience || cvInfo.experience}</div>
+                </div>
+            ` : ''}
+            
+            <!-- Publications -->
+            ${cvInfo.Publications || cvInfo.publications ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">प्रकाशनानि (Publications)</h3>
+                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Publications || cvInfo.publications}</div>
+                </div>
+            ` : ''}
+            
+            <!-- Awards -->
+            ${cvInfo.Awards || cvInfo.awards ? `
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">पुरस्काराः (Awards & Honors)</h3>
+                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Awards || cvInfo.awards}</div>
+                </div>
+            ` : ''}
+            
+            <!-- Teaching Portfolio -->
+            <div style="margin-bottom: 20px;">
+                <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">📚 शिक्षण-पोर्टफोलिओ (Teaching Portfolio)</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
+                    ${ganas.map(g => `<span style="background: #FFF3E0; color: #E65100; padding: 4px 12px; border-radius: 16px; font-size: 0.85rem; font-weight: 600;">${g}</span>`).join('')}
+                </div>
+                <div style="margin-top: 12px; color: var(--text-dark); font-size: 0.95rem;">
+                    <strong>विषयाः (Subjects):</strong> ${subjects.join(', ') || '—'}
+                </div>
+            </div>
+            
+            <!-- Verified Contributions -->
+            <div style="margin-bottom: 20px;">
+                <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">🌟 सत्यापित-विशेष-योगदानानि (Verified Contributions)</h3>
+                ${verifiedContribs.length > 0 ? `
+                    <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
+                        ${verifiedContribs.map(c => `
+                            <div style="background: #F3E5F5; border: 1px solid #CE93D8; border-radius: 8px; padding: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <strong style="color: #4A148C;">${c.Title || c.title || 'Untitled'}</strong>
+                                    <span style="background: #E8F5E9; color: #2E7D32; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${c.Category || c.category || ''}</span>
+                                </div>
+                                <div style="color: var(--text-dark); font-size: 0.9rem;">${c.Description || c.description || ''}</div>
+                                ${c.Link || c.link ? `<div style="margin-top: 8px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.85rem;">📎 सन्दर्भ (Reference)</a></div>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <p style="color: var(--text-muted); margin: 8px 0 0 0;">कोऽपि सत्यापितं योगदानं नास्ति (No verified contributions yet)</p>
+                `}
+            </div>
+        </div>
+    `;
+    
+    container.innerHTML = html;
+}
+
+function toggleCVEditForm() {
+    const formWrap = document.getElementById('cvEditFormWrap');
+    const btn = document.getElementById('btnEditCV');
+    if (!formWrap || !btn) return;
+    
+    if (formWrap.style.display === 'none') {
+        // Pre-fill form with current CV data
+        const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
+        if (acharyaName) {
+            const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === acharyaName) || {};
+            document.getElementById('cvDesignation').value = cvInfo.Designation || cvInfo.designation || '';
+            document.getElementById('cvSpecialization').value = cvInfo.Specialization || cvInfo.specialization || '';
+            document.getElementById('cvBio').value = cvInfo.Bio || cvInfo.bio || '';
+            document.getElementById('cvEducation').value = cvInfo.Education || cvInfo.education || '';
+            document.getElementById('cvExperience').value = cvInfo.Experience || cvInfo.experience || '';
+            document.getElementById('cvPublications').value = cvInfo.Publications || cvInfo.publications || '';
+            document.getElementById('cvAwards').value = cvInfo.Awards || cvInfo.awards || '';
+        }
+        formWrap.style.display = 'block';
+        btn.textContent = '✕ निरस्यतु (Cancel)';
+    } else {
+        formWrap.style.display = 'none';
+        btn.textContent = '✏️ सम्पादयतु (Edit CV)';
+    }
+}
+
+async function saveAcharyaCV() {
+    const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
+    if (!acharyaName) return alert('आचार्यं चिनोतु (Select an Acharya)');
+    
+    const data = {
+        designation: document.getElementById('cvDesignation').value.trim(),
+        specialization: document.getElementById('cvSpecialization').value.trim(),
+        bio: document.getElementById('cvBio').value.trim(),
+        education: document.getElementById('cvEducation').value.trim(),
+        experience: document.getElementById('cvExperience').value.trim(),
+        publications: document.getElementById('cvPublications').value.trim(),
+        awards: document.getElementById('cvAwards').value.trim()
+    };
+    
+    const btn = event.target;
+    const origText = btn.textContent;
+    btn.textContent = 'सुरक्षीयते... (Saving...)';
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'saveAcharyaCV');
+        formData.append('acharyaName', acharyaName);
+        Object.entries(data).forEach(([k, v]) => formData.append(k, v));
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            // Update local data
+            const idx = acharyaCVData.findIndex(c => (c.Acharya || c.acharya || '') === acharyaName);
+            if (idx >= 0) {
+                acharyaCVData[idx] = { ...acharyaCVData[idx], ...data, Acharya: acharyaName };
+            } else {
+                acharyaCVData.push({ ...data, Acharya: acharyaName });
+            }
+            
+            toggleCVEditForm();
+            renderAcharyaCV(acharyaName);
+            renderProfileMetrics(acharyaName);
+            showToast('आचार्य-सीवी सुरक्षितम्! (CV Saved!)', 'success');
+        } else {
+            alert('दोषः: ' + (result.message || 'Unknown error'));
+        }
+    } catch (e) {
+        console.error('Save CV error:', e);
+        alert('दोषः जातः! सर्वरसंयोगं परीक्षतु।');
+    } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+    }
+}
+
+function renderContributionsList(acharyaName) {
+    const container = document.getElementById('contribListContainer');
+    if (!container) return;
+    
+    const contribs = (acharyaContributionsData || []).filter(c => 
+        (c.Acharya || c.acharya || '') === acharyaName
+    ).sort((a, b) => new Date(b.Date || b.date || 0) - new Date(a.Date || a.date || 0));
+    
+    if (contribs.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 40px;">कोऽपि योगदानं नास्ति (No contributions yet). <button class="btn-primary" onclick="toggleContribForm()" style="margin-left: 12px;">+ नूतनं योगदानम् जोडयतु</button></p>';
+        return;
+    }
+    
+    container.innerHTML = contribs.map(c => {
+        const status = (c.Status || c.status || 'Pending');
+        const isVerified = status.toLowerCase() === 'verified';
+        const isPending = status.toLowerCase() === 'pending';
+        const isAdminUser = isAdmin === true;
+        const isOwn = (c.Acharya || c.acharya || '') === currentLoggedIn;
+        
+        const statusBadge = isVerified 
+            ? '<span style="background: #E8F5E9; color: #2E7D32; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">✓ Verified</span>'
+            : '<span style="background: #FFF3E0; color: #E65100; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">⏳ Pending</span>';
+        
+        const categoryMap = {
+            'institutional': 'गुरुकुल-सहायः',
+            'student_initiative': 'छात्रोपक्रमः',
+            'classroom_innovation': 'शिक्षण-नूतनप्रविधिः'
+        };
+        const catLabel = categoryMap[c.Category || c.category] || (c.Category || c.category || '');
+        
+        let adminControls = '';
+        if (isAdminUser) {
+            adminControls = `
+                <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                    ${!isVerified ? `
+                        <input type="text" id="adminRemark_${c.ID || c.id}" class="form-control" placeholder="प्रशासक-अभिप्रायः (Admin Remark)" style="width: auto; flex: 1; min-width: 200px;">
+                        <button class="btn-primary" onclick="verifyContribution('${c.ID || c.id}', '${acharyaName}')" style="background: var(--success-green);">✓ अनुमोदयतु (Verify)</button>
+                    ` : `
+                        <div style="color: var(--text-muted); font-size: 0.85rem; background: #E8F5E9; padding: 6px 12px; border-radius: 6px;">
+                            ✓ Verified by Admin | ${c.AdminRemark || c.adminRemark ? 'Remark: ' + (c.AdminRemark || c.adminRemark) : 'No remark'}
+                        </div>
+                    `}
+                    <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
+                </div>
+            `;
+        } else if (isOwn && isPending) {
+            adminControls = `
+                <div style="margin-top: 12px; text-align: right;">
+                    <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
+                </div>
+            `;
+        }
+        
+        return `
+            <div style="background: white; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                            <strong style="color: var(--primary-brand); font-size: 1.05rem;">${c.Title || c.title || 'Untitled'}</strong>
+                            <span style="background: #F3E5F5; color: #4A148C; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${catLabel}</span>
+                            ${statusBadge}
+                        </div>
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">📅 ${c.Date || c.date || ''}</div>
+                    </div>
+                </div>
+                <div style="color: var(--text-dark); margin-bottom: 12px; line-height: 1.6;">${c.Description || c.description || ''}</div>
+                ${(c.Link || c.link) ? `<div style="margin-bottom: 12px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.9rem;">📎 सन्दर्भ-लिङ्कः (Reference Link)</a></div>` : ''}
+                ${c.AdminRemark || c.adminRemark ? `<div style="background: #FFF8E1; border-left: 3px solid #FBC02D; padding: 8px 12px; border-radius: 0 6px 6px 0; margin-bottom: 12px; font-size: 0.9rem;"><strong style="color: #B76E00;">प्रशासक-अभिप्रायः:</strong> ${c.AdminRemark || c.adminRemark}</div>` : ''}
+                ${adminControls}
+            </div>
+        `;
+    }).join('');
+}
+
+function toggleContribForm() {
+    const formWrap = document.getElementById('contribFormWrap');
+    if (!formWrap) return;
+    formWrap.style.display = formWrap.style.display === 'none' ? 'block' : 'none';
+}
+
+async function submitContribution() {
+    const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
+    if (!acharyaName) return alert('आचार्यं चिनोतु (Select an Acharya)');
+    
+    const data = {
+        id: 'CON_' + Date.now(),
+        date: document.getElementById('contribDate').value,
+        acharya: acharyaName,
+        category: document.getElementById('contribCategory').value,
+        title: document.getElementById('contribTitle').value.trim(),
+        description: document.getElementById('contribDescription').value.trim(),
+        link: document.getElementById('contribLink').value.trim()
+    };
+    
+    if (!data.date || !data.category || !data.title || !data.description) {
+        return alert('कृपया सर्वाणि क्षेत्राणि पूरयतु (Fill all required fields)');
+    }
+    
+    const btn = event.target;
+    const origText = btn.textContent;
+    btn.textContent = 'योज्यते... (Submitting...)';
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'addContribution');
+        Object.entries(data).forEach(([k, v]) => formData.append(k, v));
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            // Add to local data
+            acharyaContributionsData.push({ ...data, Status: 'Pending', Acharya: acharyaName });
+            renderContributionsList(acharyaName);
+            renderProfileMetrics(acharyaName);
+            // Reset form
+            document.getElementById('contribDate').value = '';
+            document.getElementById('contribCategory').value = '';
+            document.getElementById('contribTitle').value = '';
+            document.getElementById('contribDescription').value = '';
+            document.getElementById('contribLink').value = '';
+            toggleContribForm();
+            showToast('योगदानं योजितम्! (Contribution submitted for review)', 'success');
+        } else {
+            alert('दोषः: ' + (result.message || 'Unknown error'));
+        }
+    } catch (e) {
+        console.error('Submit contribution error:', e);
+        alert('दोषः जातः! सर्वरसंयोगं परीक्षतु।');
+    } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+    }
+}
+
+async function verifyContribution(contribId, acharyaName) {
+    const remarkEl = document.getElementById(`adminRemark_${contribId}`);
+    const adminRemark = remarkEl ? remarkEl.value.trim() : '';
+    
+    const btn = event.target;
+    const origText = btn.textContent;
+    btn.textContent = 'अनुमोदयते...';
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'verifyContribution');
+        formData.append('id', contribId);
+        formData.append('status', 'Verified');
+        formData.append('adminRemark', adminRemark);
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            // Update local data
+            const idx = acharyaContributionsData.findIndex(c => (c.ID || c.id) === contribId);
+            if (idx >= 0) {
+                acharyaContributionsData[idx].Status = 'Verified';
+                acharyaContributionsData[idx].AdminRemark = adminRemark;
+            }
+            renderContributionsList(acharyaName);
+            renderProfileMetrics(acharyaName);
+            showToast('योगदानं अनुमोदितम्! (Contribution verified)', 'success');
+        } else {
+            alert('दोषः: ' + (result.message || 'Unknown error'));
+        }
+    } catch (e) {
+        console.error('Verify contribution error:', e);
+        alert('दोषः जातः!');
+    } finally {
+        btn.textContent = origText;
+        btn.disabled = false;
+    }
+}
+
+async function deleteContribution(contribId, acharyaName) {
+    if (!confirm('किं निश्चितम् एतद् योगदानं निरसितुम्? (Delete this contribution?)')) return;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'deleteContribution');
+        formData.append('id', contribId);
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+            acharyaContributionsData = acharyaContributionsData.filter(c => (c.ID || c.id) !== contribId);
+            renderContributionsList(acharyaName);
+            renderProfileMetrics(acharyaName);
+            showToast('योगदानं निरस्तम्! (Contribution deleted)', 'success');
+        } else {
+            alert('दोषः: ' + (result.message || 'Unknown error'));
+        }
+    } catch (e) {
+        console.error('Delete contribution error:', e);
+        alert('दोषः जातः!');
+    }
+}
+
+function printAcharyaCV() {
+    const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
+    if (!acharyaName) return alert('आचार्यं चिनोतु (Select an Acharya)');
+    
+    // Find acharya basic info
+    const acharyaInfo = (acharyasData || []).find(a => a.Name === acharyaName) || {};
+    const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === acharyaName) || {};
+    
+    // Teaching portfolio
+    const achTimetable = timetableData[acharyaName] || [];
+    const ganas = [...new Set(achTimetable.map(t => t.gana).filter(Boolean))];
+    const subjects = [...new Set(achTimetable.map(t => t.subject).filter(Boolean))];
+    
+    // Verified contributions
+    const verifiedContribs = (acharyaContributionsData || []).filter(c => 
+        (c.Acharya || c.acharya || '') === acharyaName && 
+        (c.Status || c.status || '').toLowerCase() === 'verified'
+    );
+    
+    // Metrics
+    const totalLessons = (fetchedLogs || []).filter(l => (l['आचार्यः (Acharya)'] || l.Acharya || '') === acharyaName).length;
+    let syllabusPct = 0;
+    if (achTimetable.length > 0) {
+        const subjectKeys = [...new Set(achTimetable.map(t => makeKey(acharyaName, t.gana, t.subject)))];
+        let total = 0, completed = 0;
+        const syllabus = getSyllabusData();
+        subjectKeys.forEach(key => {
+            const entries = syllabus[key] || [];
+            total += entries.length;
+            completed += entries.filter(e => e.completed === true).length;
+        });
+        syllabusPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    }
+    const contribCount = (acharyaContributionsData || []).filter(c => (c.Acharya || c.acharya || '') === acharyaName).length;
+    const verifiedCount = verifiedContribs.length;
+    
+    const printHtml = `
+        <!DOCTYPE html>
+        <html lang="sa">
+        <head>
+            <meta charset="UTF-8">
+            <title>आचार्य-सीवी: ${acharyaName}</title>
+            <link href="https://fonts.googleapis.com/css2?family=Laila:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+            <style>
+                @page { margin: 2cm; size: A4; }
+                body { font-family: 'Playfair Display', serif; color: #2C1414; line-height: 1.6; font-size: 12pt; background: white; }
+                .header { text-align: center; border-bottom: 2px solid #8B261D; padding-bottom: 16px; margin-bottom: 24px; }
+                .header h1 { margin: 0 0 8px 0; font-size: 28pt; color: #8B261D; }
+                .header .designation { color: #D95D16; font-weight: 600; font-size: 14pt; }
+                .header .contact { color: #666; font-size: 10pt; margin-top: 4px; }
+                h2 { color: #8B261D; font-size: 16pt; border-bottom: 1px solid #D95D16; padding-bottom: 4px; margin: 24px 0 12px 0; }
+                .section { margin-bottom: 20px; }
+                .section p { margin: 4px 0; white-space: pre-line; }
+                .metrics { display: flex; justify-content: space-around; background: #FAFAFA; border: 1px solid #E0E0E0; border-radius: 8px; padding: 16px; margin-bottom: 24px; }
+                .metric { text-align: center; }
+                .metric .value { font-size: 24pt; font-weight: 700; color: #8B261D; }
+                .metric .label { font-size: 8pt; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+                .gana-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+                .gana-tag { background: #FFF3E0; color: #E65100; padding: 4px 10px; border-radius: 12px; font-size: 9pt; font-weight: 600; font-family: 'Laila', sans-serif; }
+                .contrib-card { background: #F3E5F5; border: 1px solid #CE93D8; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+                .contrib-card .title { font-weight: 700; color: #4A148C; }
+                .contrib-card .meta { display: flex; gap: 12px; font-size: 8pt; color: #666; margin: 4px 0; }
+                .contrib-card .cat { background: #E8F5E9; color: #2E7D32; padding: 1px 6px; border-radius: 8px; font-weight: 600; }
+                @media print { .no-print { display: none !important; } }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h1>${acharyaName}</h1>
+                <div class="designation">${cvInfo.Designation || cvInfo.designation || 'आचार्यः (Acharya)'}</div>
+                <div class="contact">${acharyaInfo.Email || acharyaInfo.email || ''} | ${acharyaInfo.Vedapatha_Mapping || acharyaInfo.vedapatha_mapping || '—'}</div>
+            </div>
+            
+            <div class="metrics">
+                <div class="metric"><div class="value">${totalLessons}</div><div class="label">कुल-पाठोल्लेखाः</div></div>
+                <div class="metric"><div class="value">${syllabusPct}%</div><div class="label">पाठ्यक्रम-प्रगतिः</div></div>
+                <div class="metric"><div class="value">${verifiedCount} / ${contribCount}</div><div class="label">सत्यापित-योगदानानि</div></div>
+            </div>
+            
+            ${cvInfo.Specialization || cvInfo.specialization ? `
+                <div class="section">
+                    <h2>विशेषीकरणम् (Specialization)</h2>
+                    <p>${cvInfo.Specialization || cvInfo.specialization}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Bio || cvInfo.bio ? `
+                <div class="section">
+                    <h2>परिचयः (Bio)</h2>
+                    <p>${cvInfo.Bio || cvInfo.bio}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Education || cvInfo.education ? `
+                <div class="section">
+                    <h2>शैक्षिक-योग्यताः (Education)</h2>
+                    <p>${cvInfo.Education || cvInfo.education}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Experience || cvInfo.experience ? `
+                <div class="section">
+                    <h2>अनुभवः (Experience)</h2>
+                    <p>${cvInfo.Experience || cvInfo.experience}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Publications || cvInfo.publications ? `
+                <div class="section">
+                    <h2>प्रकाशनानि (Publications)</h2>
+                    <p>${cvInfo.Publications || cvInfo.publications}</p>
+                </div>
+            ` : ''}
+            
+            ${cvInfo.Awards || cvInfo.awards ? `
+                <div class="section">
+                    <h2>पुरस्काराः (Awards & Honors)</h2>
+                    <p>${cvInfo.Awards || cvInfo.awards}</p>
+                </div>
+            ` : ''}
+            
+            <div class="section">
+                <h2>📚 शिक्षण-पोर्टफोलिओ (Teaching Portfolio)</h2>
+                <div class="gana-tags">
+                    ${ganas.map(g => `<span class="gana-tag">${g}</span>`).join('')}
+                </div>
+                <p style="margin-top: 8px;"><strong>विषयाः (Subjects):</strong> ${subjects.join(', ') || '—'}</p>
+            </div>
+            
+            <div class="section">
+                <h2>🌟 सत्यापित-विशेष-योगदानानि (Verified Contributions)</h2>
+                ${verifiedContribs.length > 0 ? verifiedContribs.map(c => `
+                    <div class="contrib-card">
+                        <div class="title">${c.Title || c.title || 'Untitled'}</div>
+                        <div class="meta">
+                            <span class="cat">${c.Category === 'institutional' ? 'गुरुकुल-सहायः' : c.Category === 'student_initiative' ? 'छात्रोपक्रमः' : c.Category === 'classroom_innovation' ? 'शिक्षण-नूतनप्रविधिः' : (c.Category || '')}</span>
+                            <span>📅 ${c.Date || c.date || ''}</span>
+                        </div>
+                        <p style="margin: 8px 0 0 0; font-size: 10pt;">${c.Description || c.description || ''}</p>
+                    </div>
+                `).join('') : '<p style="color: #999;">कोऽपि सत्यापितं योगदानं नास्ति</p>'}
+            </div>
+            
+            <div class="no-print" style="text-align: center; margin-top: 32px; padding-top: 16px; border-top: 1px dashed #ccc; color: #999; font-size: 9pt;">
+                Generated from वेदविज्ञानगुरुकुलम् पोर्टल | ${new Date().toLocaleDateString('en-IN')}
+            </div>
+        </body>
+        </html>
+    `;
+    
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(printHtml);
+    printWindow.document.close();
+    printWindow.focus();
+    // Trigger print after a short delay to allow fonts to load
+    setTimeout(() => printWindow.print(), 500);
+}
