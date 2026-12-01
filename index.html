@@ -183,11 +183,10 @@
                 <span class="nav-icon">👤</span>
                 <span class="nav-label">आचार्य-विवरणम्</span>
             </a>
-            <a href="#" class="nav-item" data-section="libraryView" role="listitem">
         </nav>
         
         <div class="sidebar-footer">
-            <div class="user-profile">
+            <div class="user-profile" id="sidebarUserProfileBtn" style="cursor: pointer;" title="मेरा प्रोफाइल देखें (View My Profile)">
                 <div class="user-avatar" id="sidebarUserAvatar">आ</div>
                 <div class="user-info">
                     <p class="user-name" id="sidebarUserName">आचार्यः</p>
@@ -809,144 +808,162 @@
             <!-- ACHARYA LIVING CV & QUALITY PERFORMANCE PORTFOLIO -->
             <div id="acharyaProfileView" class="view-section" style="display: none;">
                 <div class="card" style="margin-bottom: 24px;">
-                    <!-- Top Header Bar -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--border-light);">
-                        <h2 class="card-title" style="margin: 0; color: var(--primary-brand);">👤 आचार्य-विवरणम् (Living CV & Quality Portfolio)</h2>
-                        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-                            <!-- Admin-only selector -->
-                            <div id="adminProfileSelectorWrap" style="display: none;">
-                                <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">आचार्यं चिनोतु:</label>
-                                <select id="profileAcharyaSelect" class="form-control" style="width: auto; min-width: 240px;" onchange="loadAcharyaProfile()"></select>
+                    
+                    <!-- STATE A: DIRECTORY CONTAINER -->
+                    <div id="acharyaDirectoryWrap" style="display: block;">
+                        <h2 style="color: #8B261D; margin: 0 0 8px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid #D95D16; padding-bottom: 8px;">
+                            👥 आचार्य-सूची (Acharya Directory)
+                        </h2>
+                        <p style="color: var(--text-muted); margin: 0 0 20px 0; font-size: 0.95rem;">Click on an Acharya card to view their full CV & Contributions</p>
+                        <div id="acharyaDirectoryGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;">
+                            <!-- Acharya cards rendered by JS -->
+                        </div>
+                    </div>
+                    
+                    <!-- STATE B: INDIVIDUAL PROFILE CONTAINER -->
+                    <div id="acharyaDetailWrap" style="display: none;">
+                        <!-- Top Header Bar -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--border-light);">
+                            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+                                <button type="button" id="btnBackToAcharyaDir" onclick="showAcharyaDirectory()" class="btn-primary btn-secondary" style="padding: 10px 20px; font-size: 0.95rem;">← आचार्य-सूची</button>
+                                <h2 id="acharyaDetailTitle" class="card-title" style="margin: 0; color: var(--primary-brand); font-size: 1.5rem;">आचार्य-विवरणम्</h2>
                             </div>
-                            <button class="btn-primary" onclick="printAcharyaCV()" style="background: var(--primary-brand);">🖨️ CV डाउनलोड् (PDF)</button>
-                        </div>
-                    </div>
-                    
-                    <!-- Performance Metrics Strip (3 KPI cards) -->
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px;">
-                        <div class="kpi-card" style="background: linear-gradient(135deg, #FFF8F0, #FFEBEE); border: 1px solid #FFD8A8; border-radius: 14px; padding: 20px; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">कुल-पाठोल्लेखाः</div>
-                            <div id="cvMetricLessons" style="font-size: 2.5rem; font-weight: 700; color: var(--secondary-accent); font-family: 'Playfair Display', serif;">—</div>
-                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Total Lessons Logged</div>
-                        </div>
-                        <div class="kpi-card" style="background: linear-gradient(135deg, #E8F5E9, #F1F8E9); border: 1px solid #A5D6A7; border-radius: 14px; padding: 20px; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">पाठ्यक्रम-प्रगतिः</div>
-                            <div id="cvMetricSyllabus" style="font-size: 2.5rem; font-weight: 700; color: var(--success-green); font-family: 'Playfair Display', serif;">—</div>
-                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">9-Paksha Syllabus %</div>
-                        </div>
-                        <div class="kpi-card" style="background: linear-gradient(135deg, #F3E5F5, #EDE7F6); border: 1px solid #CE93D8; border-radius: 14px; padding: 20px; text-align: center;">
-                            <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">विशेष-योगदानानि</div>
-                            <div id="cvMetricContributions" style="font-size: 2.5rem; font-weight: 700; color: #8E24AA; font-family: 'Playfair Display', serif;">—</div>
-                            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Verified Contributions</div>
-                        </div>
-                    </div>
-                    
-                    <!-- Sub-tabs -->
-                    <div class="pill-tabs" id="acharyaProfileSubTabs" style="margin-bottom: 20px;">
-                        <button class="pill-tab active" data-subtab="cv" onclick="switchAcharyaProfileSubTab('cv')">📄 शैक्षणिक-परिचयः (CV)</button>
-                        <button class="pill-tab" data-subtab="contributions" onclick="switchAcharyaProfileSubTab('contributions')">🌟 विशेष-योगदानम् (Contributions)</button>
-                    </div>
-                    
-                    <!-- TAB 1: CV -->
-                    <div id="cvTabContent" class="acharya-profile-tab-panel" style="display: block;">
-                        <!-- Read-only CV Display -->
-                        <div id="cvDisplayContainer" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 24px; margin-bottom: 20px;">
-                            <!-- CV content rendered by JS -->
+                            <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                                <!-- Admin-only selector -->
+                                <div id="adminProfileSelectorWrap" style="display: none;">
+                                    <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem;">आचार्यं चिनोतु:</label>
+                                    <select id="profileAcharyaSelect" class="form-control" style="width: auto; min-width: 240px;" onchange="loadAcharyaProfile()"></select>
+                                </div>
+                                <button class="btn-primary" onclick="printAcharyaCV()" style="background: var(--primary-brand);">🖨️ CV डाउनलोड् (PDF)</button>
+                            </div>
                         </div>
                         
-                        <!-- Edit CV Button -->
-                        <div style="text-align: right; margin-bottom: 16px;">
-                            <button class="btn-primary" id="btnEditCV" onclick="toggleCVEditForm()" style="background: var(--secondary-accent);">✏️ सम्पादयतु (Edit CV)</button>
+                        <!-- Performance Metrics Strip (3 KPI cards) -->
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px;">
+                            <div class="kpi-card" style="background: linear-gradient(135deg, #FFF8F0, #FFEBEE); border: 1px solid #FFD8A8; border-radius: 14px; padding: 20px; text-align: center;">
+                                <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">कुल-पाठोल्लेखाः</div>
+                                <div id="cvMetricLessons" style="font-size: 2.5rem; font-weight: 700; color: var(--secondary-accent); font-family: 'Playfair Display', serif;">—</div>
+                                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Total Lessons Logged</div>
+                            </div>
+                            <div class="kpi-card" style="background: linear-gradient(135deg, #E8F5E9, #F1F8E9); border: 1px solid #A5D6A7; border-radius: 14px; padding: 20px; text-align: center;">
+                                <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">पाठ्यक्रम-प्रगतिः</div>
+                                <div id="cvMetricSyllabus" style="font-size: 2.5rem; font-weight: 700; color: var(--success-green); font-family: 'Playfair Display', serif;">—</div>
+                                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">9-Paksha Syllabus %</div>
+                            </div>
+                            <div class="kpi-card" style="background: linear-gradient(135deg, #F3E5F5, #EDE7F6); border: 1px solid #CE93D8; border-radius: 14px; padding: 20px; text-align: center;">
+                                <div style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">विशेष-योगदानानि</div>
+                                <div id="cvMetricContributions" style="font-size: 2.5rem; font-weight: 700; color: #8E24AA; font-family: 'Playfair Display', serif;">—</div>
+                                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Verified Contributions</div>
+                            </div>
                         </div>
                         
-                        <!-- Collapsible Edit CV Form -->
-                        <div id="cvEditFormWrap" style="display: none; background: white; border: 1px solid var(--border-light); border-radius: 14px; padding: 24px;">
-                            <h4 style="color: var(--primary-brand); margin: 0 0 20px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--secondary-accent); padding-bottom: 10px;">✏️ शैक्षणिक-परिचयं सम्पादयतु (Edit CV)</h4>
-                            
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
-                                <div class="form-group">
-                                    <label class="form-label">पदनाम (Designation) *</label>
-                                    <input type="text" id="cvDesignation" class="form-control" placeholder="उदाः वरिष्ठ आचार्यः, व्याकरण-आचार्यः">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">विशेषीकरणम् (Specialization) *</label>
-                                    <input type="text" id="cvSpecialization" class="form-control" placeholder="उदाः व्याकरणम्, वेदान्तः, न्यायः">
-                                </div>
-                                <div class="form-group" style="grid-column: 1 / -1;">
-                                    <label class="form-label">जीवनी (Bio / Introduction) *</label>
-                                    <textarea id="cvBio" class="form-control" rows="3" placeholder="संक्षिप्त-परिचयः लिखतु (Short professional bio)..."></textarea>
-                                </div>
-                                <div class="form-group" style="grid-column: 1 / -1;">
-                                    <label class="form-label">शैक्षिक-योग्यताः (Education) *</label>
-                                    <textarea id="cvEducation" class="form-control" rows="3" placeholder="उच्चतम-डिग्री, विश्वविद्यालय, वर्ष (प्रत्येकं नव-पंक्तौ)..."></textarea>
-                                </div>
-                                <div class="form-group" style="grid-column: 1 / -1;">
-                                    <label class="form-label">अनुभवः (Experience) *</label>
-                                    <textarea id="cvExperience" class="form-control" rows="3" placeholder="पदनाम, संस्था, कालावधि, उत्तरदायित्वानि (प्रत्येकं नव-पंक्तौ)..."></textarea>
-                                </div>
-                                <div class="form-group" style="grid-column: 1 / -1;">
-                                    <label class="form-label">प्रकाशनानि (Publications)</label>
-                                    <textarea id="cvPublications" class="form-control" rows="3" placeholder="शोध-पत्राणि, पुस्तकाः, लेखाः (प्रत्येकं नव-पंक्तौ)..."></textarea>
-                                </div>
-                                <div class="form-group" style="grid-column: 1 / -1;">
-                                    <label class="form-label">पुरस्काराः (Awards & Honors)</label>
-                                    <textarea id="cvAwards" class="form-control" rows="3" placeholder="राष्ट्रीय/प्रादेशिक/संस्था-पुरस्काराः (प्रत्येकं नव-पंक्तौ)..."></textarea>
-                                </div>
-                            </div>
-                            
-                            <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-light);">
-                                <button class="btn-primary btn-secondary" onclick="toggleCVEditForm()">रद्दं करोतु (Cancel)</button>
-                                <button class="btn-primary" onclick="saveAcharyaCV()" style="background: var(--success-green);">सुरक्षितं करोतु (Save CV)</button>
-                            </div>
+                        <!-- Sub-tabs -->
+                        <div class="pill-tabs" id="acharyaProfileSubTabs" style="margin-bottom: 20px;">
+                            <button class="pill-tab active" data-subtab="cv" onclick="switchAcharyaProfileSubTab('cv')">📄 शैक्षणिक-परिचयः (CV)</button>
+                            <button class="pill-tab" data-subtab="contributions" onclick="switchAcharyaProfileSubTab('contributions')">🌟 विशेष-योगदानम् (Contributions)</button>
                         </div>
-                    </div>
-                    
-                    <!-- TAB 2: CONTRIBUTIONS -->
-                    <div id="contribTabContent" class="acharya-profile-tab-panel" style="display: none;">
-                        <!-- Add Contribution Form (Collapsible) -->
-                        <div style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; margin-bottom: 20px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                                <h4 style="color: var(--primary-brand); margin: 0; font-family: 'Playfair Display', serif;">+ नूतनं योगदानम् (Add Contribution)</h4>
-                                <button class="btn-primary btn-secondary" onclick="toggleContribForm()" style="padding: 4px 12px; font-size: 0.85rem;">सङ्कोचयतु (Collapse)</button>
+                        
+                        <!-- TAB 1: CV -->
+                        <div id="cvTabContent" class="acharya-profile-tab-panel" style="display: block;">
+                            <!-- Read-only CV Display -->
+                            <div id="cvDisplayContainer" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 24px; margin-bottom: 20px;">
+                                <!-- CV content rendered by JS -->
                             </div>
                             
-                            <div id="contribFormWrap" style="display: block;">
-                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                            <!-- Edit CV Button -->
+                            <div id="btnEditCVWrap" style="text-align: right; margin-bottom: 16px;">
+                                <button class="btn-primary" id="btnEditCV" onclick="toggleCVEditForm()" style="background: var(--secondary-accent);">✏️ सम्पादयतु (Edit CV)</button>
+                            </div>
+                            
+                            <!-- Collapsible Edit CV Form -->
+                            <div id="cvEditFormWrap" style="display: none; background: white; border: 1px solid var(--border-light); border-radius: 14px; padding: 24px;">
+                                <h4 style="color: var(--primary-brand); margin: 0 0 20px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid var(--secondary-accent); padding-bottom: 10px;">✏️ शैक्षणिक-परिचयं सम्पादयतु (Edit CV)</h4>
+                                
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
                                     <div class="form-group">
-                                        <label class="form-label">दिनाङ्कः (Date) *</label>
-                                        <input type="date" id="contribDate" class="form-control">
+                                        <label class="form-label">पदनाम (Designation) *</label>
+                                        <input type="text" id="cvDesignation" class="form-control" placeholder="उदाः वरिष्ठ आचार्यः, व्याकरण-आचार्यः">
                                     </div>
                                     <div class="form-group">
-                                        <label class="form-label">श्रेणी (Category) *</label>
-                                        <select id="contribCategory" class="form-control" required>
-                                            <option value="">-- चिनोतु --</option>
-                                            <option value="institutional">गुरुकुल-सहायः (Institutional)</option>
-                                            <option value="student_initiative">छात्रोपक्रमः (Student Initiative)</option>
-                                            <option value="classroom_innovation">शिक्षण-नूतनप्रविधिः (Classroom Innovation)</option>
-                                        </select>
+                                        <label class="form-label">विशेषीकरणम् (Specialization) *</label>
+                                        <input type="text" id="cvSpecialization" class="form-control" placeholder="उदाः व्याकरणम्, वेदान्तः, न्यायः">
                                     </div>
                                     <div class="form-group" style="grid-column: 1 / -1;">
-                                        <label class="form-label">शीर्षकम् (Title) *</label>
-                                        <input type="text" id="contribTitle" class="form-control" placeholder="उदाः नव्य-शिक्षण-पद्धतिः, नूतन-उत्सव-आयोजनम्" required>
+                                        <label class="form-label">जीवनी (Bio / Introduction) *</label>
+                                        <textarea id="cvBio" class="form-control" rows="3" placeholder="संक्षिप्त-परिचयः लिखतु (Short professional bio)..."></textarea>
                                     </div>
                                     <div class="form-group" style="grid-column: 1 / -1;">
-                                        <label class="form-label">विवरणम् (Description) *</label>
-                                        <textarea id="contribDescription" class="form-control" rows="3" placeholder="योगदानस्य विस्तृत-विवरणम् लिखतु..." required></textarea>
+                                        <label class="form-label">शैक्षिक-योग्यताः (Education) *</label>
+                                        <textarea id="cvEducation" class="form-control" rows="3" placeholder="उच्चतम-डिग्री, विश्वविद्यालय, वर्ष (प्रत्येकं नव-पंक्तौ)..."></textarea>
                                     </div>
                                     <div class="form-group" style="grid-column: 1 / -1;">
-                                        <label class="form-label">सन्दर्भ-लिङ्कः (Reference Link - Optional)</label>
-                                        <input type="url" id="contribLink" class="form-control" placeholder="https://drive.google.com/... (Google Drive photo/doc link)">
+                                        <label class="form-label">अनुभवः (Experience) *</label>
+                                        <textarea id="cvExperience" class="form-control" rows="3" placeholder="पदनाम, संस्था, कालावधि, उत्तरदायित्वानि (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label class="form-label">प्रकाशनानि (Publications)</label>
+                                        <textarea id="cvPublications" class="form-control" rows="3" placeholder="शोध-पत्राणि, पुस्तकाः, लेखाः (प्रत्येकं नव-पंक्तौ)..."></textarea>
+                                    </div>
+                                    <div class="form-group" style="grid-column: 1 / -1;">
+                                        <label class="form-label">पुरस्काराः (Awards & Honors)</label>
+                                        <textarea id="cvAwards" class="form-control" rows="3" placeholder="राष्ट्रीय/प्रादेशिक/संस्था-पुरस्काराः (प्रत्येकं नव-पंक्तौ)..."></textarea>
                                     </div>
                                 </div>
-                                <div style="text-align: right;">
-                                    <button class="btn-primary" onclick="submitContribution()" style="background: var(--secondary-accent);">योगदानं योजयतु (Submit)</button>
+                                
+                                <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-light);">
+                                    <button class="btn-primary btn-secondary" onclick="toggleCVEditForm()">रद्दं करोतु (Cancel)</button>
+                                    <button class="btn-primary" onclick="saveAcharyaCV()" style="background: var(--success-green);">सुरक्षितं करोतु (Save CV)</button>
                                 </div>
                             </div>
                         </div>
                         
-                        <!-- Contributions List -->
-                        <div id="contribListContainer" style="display: flex; flex-direction: column; gap: 12px;">
-                            <!-- Contributions rendered by JS -->
+                        <!-- TAB 2: CONTRIBUTIONS -->
+                        <div id="contribTabContent" class="acharya-profile-tab-panel" style="display: none;">
+                            <!-- Add Contribution Form (Collapsible) - Only shown when canEdit -->
+                            <div id="contribFormOuterWrap" style="display: none; background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; margin-bottom: 20px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                                    <h4 style="color: var(--primary-brand); margin: 0; font-family: 'Playfair Display', serif;">+ नूतनं योगदानम् (Add Contribution)</h4>
+                                    <button class="btn-primary btn-secondary" onclick="toggleContribForm()" style="padding: 4px 12px; font-size: 0.85rem;">सङ्कोचयतु (Collapse)</button>
+                                </div>
+                                
+                                <div id="contribFormWrap" style="display: block;">
+                                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                                        <div class="form-group">
+                                            <label class="form-label">दिनाङ्कः (Date) *</label>
+                                            <input type="date" id="contribDate" class="form-control">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">श्रेणी (Category) *</label>
+                                            <select id="contribCategory" class="form-control" required>
+                                                <option value="">-- चिनोतु --</option>
+                                                <option value="institutional">गुरुकुल-सहायः (Institutional)</option>
+                                                <option value="student_initiative">छात्रोपक्रमः (Student Initiative)</option>
+                                                <option value="classroom_innovation">शिक्षण-नूतनप्रविधिः (Classroom Innovation)</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" style="grid-column: 1 / -1;">
+                                            <label class="form-label">शीर्षकम् (Title) *</label>
+                                            <input type="text" id="contribTitle" class="form-control" placeholder="उदाः नव्य-शिक्षण-पद्धतिः, नूतन-उत्सव-आयोजनम्" required>
+                                        </div>
+                                        <div class="form-group" style="grid-column: 1 / -1;">
+                                            <label class="form-label">विवरणम् (Description) *</label>
+                                            <textarea id="contribDescription" class="form-control" rows="3" placeholder="योगदानस्य विस्तृत-विवरणम् लिखतु..." required></textarea>
+                                        </div>
+                                        <div class="form-group" style="grid-column: 1 / -1;">
+                                            <label class="form-label">सन्दर्भ-लिङ्कः (Reference Link - Optional)</label>
+                                            <input type="url" id="contribLink" class="form-control" placeholder="https://drive.google.com/... (Google Drive photo/doc link)">
+                                        </div>
+                                    </div>
+                                    <div style="text-align: right;">
+                                        <button class="btn-primary" onclick="submitContribution()" style="background: var(--secondary-accent);">योगदानं योजयतु (Submit)</button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Contributions List -->
+                            <div id="contribListContainer" style="display: flex; flex-direction: column; gap: 12px;">
+                                <!-- Contributions rendered by JS -->
+                            </div>
                         </div>
                     </div>
                 </div>

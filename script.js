@@ -458,6 +458,15 @@ window.onload = function() {
         });
     });
     
+    // Sidebar user profile click -> open my profile
+    const sidebarUserProfileBtn = document.getElementById('sidebarUserProfileBtn');
+    if (sidebarUserProfileBtn) {
+        sidebarUserProfileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openMyAcharyaProfile();
+        });
+    }
+    
     // Sidebar toggle (hamburger menu)
     const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
     const sidebarBackdrop = document.getElementById('sidebarBackdrop');
@@ -572,10 +581,16 @@ window.onload = function() {
     });
     
     // Mobile logout
-    document.getElementById('mobileLogoutBtn')?.addEventListener('click', logout);
+    document.getElementById('mobileLogoutBtn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        logout();
+    });
     
     // Sidebar logout
-    document.getElementById('sidebarLogout')?.addEventListener('click', logout);
+    document.getElementById('sidebarLogout')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        logout();
+    });
 };
 
 function toggleMoreMenu() {
@@ -4573,6 +4588,11 @@ function updateSatravalokanamBreadcrumb(items) {
 // ACHARYA LIVING CV & QUALITY PERFORMANCE PORTFOLIO
 // ============================================================
 
+// State for directory/detail view
+let currentProfileAcharya = null;
+let isProfileDirectoryView = true;
+let currentViewedAcharya = null;
+
 function initAcharyaProfileView() {
     const isAdminUser = isAdmin === true;
     const adminWrap = document.getElementById('adminProfileSelectorWrap');
@@ -4586,8 +4606,13 @@ function initAcharyaProfileView() {
     if (cvTabBtn) cvTabBtn.onclick = () => switchAcharyaProfileSubTab('cv');
     if (contribTabBtn) contribTabBtn.onclick = () => switchAcharyaProfileSubTab('contributions');
     
-    // Reset to CV tab
-    switchAcharyaProfileSubTab('cv');
+    // Check if we're coming from sidebar click (directory view) or direct load
+    // If currentProfileAcharya is set, show detail view; otherwise show directory
+    if (currentProfileAcharya) {
+        showProfileDetailView(currentProfileAcharya);
+    } else {
+        showProfileDirectoryView();
+    }
     
     if (isAdminUser) {
         if (adminWrap) adminWrap.style.display = 'block';
@@ -4601,195 +4626,374 @@ function initAcharyaProfileView() {
                     selectEl.appendChild(opt);
                 }
             });
-            selectEl.onchange = () => loadAcharyaProfile();
+            selectEl.onchange = () => {
+                currentProfileAcharya = selectEl.value;
+                isProfileDirectoryView = false;
+                showProfileDetailView(currentProfileAcharya);
+            };
         }
     } else {
         if (adminWrap) adminWrap.style.display = 'none';
-        // Lock to current logged-in acharya
-        loadAcharyaProfile(currentLoggedIn);
     }
 }
 
-function switchAcharyaProfileSubTab(subtab) {
+function showProfileDirectoryView() {
+    isProfileDirectoryView = true;
+    currentProfileAcharya = null;
+    
     const cvTab = document.getElementById('cvTabContent');
     const contribTab = document.getElementById('contribTabContent');
     const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
     const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
     
-    if (subtab === 'cv') {
-        if (cvTab) cvTab.style.display = 'block';
-        if (contribTab) contribTab.style.display = 'none';
-        if (cvTabBtn) cvTabBtn.classList.add('active');
-        if (contribTabBtn) contribTabBtn.classList.remove('active');
-    } else {
-        if (cvTab) cvTab.style.display = 'none';
-        if (contribTab) contribTab.style.display = 'block';
-        if (cvTabBtn) cvTabBtn.classList.remove('active');
-        if (contribTabBtn) contribTabBtn.classList.add('active');
-    }
+    // Hide sub-tabs in directory view
+    if (cvTabBtn) cvTabBtn.style.display = 'none';
+    if (contribTabBtn) contribTabBtn.style.display = 'none';
+    if (cvTab) cvTab.style.display = 'block';
+    if (contribTab) contribTab.style.display = 'none';
+    
+    // Hide admin selector wrap in directory view
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    if (adminWrap) adminWrap.style.display = 'none';
+    
+    // Render directory grid
+    renderAcharyaDirectory();
 }
 
-function loadAcharyaProfile(targetAcharyaName) {
-    const acharyaName = targetAcharyaName || (isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn);
-    if (!acharyaName) return;
+function showProfileDetailView(acharyaName) {
+    isProfileDirectoryView = false;
+    currentProfileAcharya = acharyaName;
     
-    // Calculate and render metrics
-    renderProfileMetrics(acharyaName);
+    const cvTab = document.getElementById('cvTabContent');
+    const contribTab = document.getElementById('contribTabContent');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
     
-    // Render CV
-    renderAcharyaCV(acharyaName);
+    // Show sub-tabs in detail view
+    if (cvTabBtn) cvTabBtn.style.display = 'inline-block';
+    if (contribTabBtn) contribTabBtn.style.display = 'inline-block';
     
-    // Render Contributions
-    renderContributionsList(acharyaName);
+    // Show admin selector for admin
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const isAdminUser = isAdmin === true;
+    if (isAdminUser && adminWrap) adminWrap.style.display = 'block';
+    
+    // Reset to CV tab
+    switchAcharyaProfileSubTab('cv');
+    
+    // Load profile data
+    loadAcharyaProfile(acharyaName);
 }
 
-function renderProfileMetrics(acharyaName) {
-    const lessonsEl = document.getElementById('cvMetricLessons');
-    const syllabusEl = document.getElementById('cvMetricSyllabus');
-    const contribEl = document.getElementById('cvMetricContributions');
-    
-    if (!lessonsEl || !syllabusEl || !contribEl) return;
-    
-    // 1. Total Lessons Logged
-    const totalLessons = (fetchedLogs || []).filter(l => 
-        (l['आचार्यः (Acharya)'] || l.Acharya || '') === acharyaName
-    ).length;
-    lessonsEl.textContent = totalLessons || 0;
-    
-    // 2. Syllabus Completion %
-    let syllabusPct = 0;
-    const achTimetable = timetableData[acharyaName] || [];
-    if (achTimetable.length > 0) {
-        const subjectKeys = [...new Set(achTimetable.map(t => makeKey(acharyaName, t.gana, t.subject)))];
-        let total = 0, completed = 0;
-        const syllabus = getSyllabusData();
-        subjectKeys.forEach(key => {
-            const entries = syllabus[key] || [];
-            total += entries.length;
-            completed += entries.filter(e => e.completed === true).length;
-        });
-        syllabusPct = total > 0 ? Math.round((completed / total) * 100) : 0;
-    }
-    syllabusEl.textContent = syllabusPct + '%';
-    
-    // 3. Contributions: Verified / Total
-    const contribs = (acharyaContributionsData || []).filter(c => 
-        (c.Acharya || c.acharya || '') === acharyaName
-    );
-    const verified = contribs.filter(c => (c.Status || c.status || '').toLowerCase() === 'verified').length;
-    contribEl.textContent = `${verified} / ${contribs.length}`;
-}
-
-function renderAcharyaCV(acharyaName) {
+function renderAcharyaDirectory() {
     const container = document.getElementById('cvDisplayContainer');
     if (!container) return;
     
-    // Find acharya basic info
-    const acharyaInfo = (acharyasData || []).find(a => a.Name === acharyaName) || {};
-    const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === acharyaName) || {};
+    // Get all acharyas with their CV data
+    const acharyaList = (acharyasData || []).filter(a => a.Name && a.Name.trim());
     
-    // Teaching portfolio from timetable
-    const achTimetable = timetableData[acharyaName] || [];
-    const ganas = [...new Set(achTimetable.map(t => t.gana).filter(Boolean))];
-    const subjects = [...new Set(achTimetable.map(t => t.subject).filter(Boolean))];
-    
-    // Verified contributions
-    const verifiedContribs = (acharyaContributionsData || []).filter(c => 
-        (c.Acharya || c.acharya || '') === acharyaName && 
-        (c.Status || c.status || '').toLowerCase() === 'verified'
-    );
-    
-    const html = `
-        <div style="font-family: 'Playfair Display', serif; color: #2C1414; line-height: 1.7;">
-            <!-- Header -->
-            <div style="text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid #8B261D;">
-                <h1 style="margin: 0 0 8px 0; font-size: 2.2rem; color: #8B261D;">${acharyaName}</h1>
-                <div style="color: #D95D16; font-weight: 600; font-size: 1.1rem;">${cvInfo.Designation || cvInfo.designation || 'आचार्यः (Acharya)'}</div>
-                <div style="color: var(--text-muted); font-size: 0.95rem; margin-top: 4px;">${acharyaInfo.Email || acharyaInfo.email || ''} | ${acharyaInfo.Vedapatha_Mapping || acharyaInfo.vedapatha_mapping || '—'}</div>
-            </div>
-            
-            <!-- Specialization & Bio -->
-            ${cvInfo.Specialization || cvInfo.specialization ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">विशेषीकरणम् (Specialization)</h3>
-                    <p style="margin: 0; color: var(--text-dark);">${cvInfo.Specialization || cvInfo.specialization}</p>
-                </div>
-            ` : ''}
-            
-            ${cvInfo.Bio || cvInfo.bio ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">परिचयः (Bio)</h3>
-                    <p style="margin: 0; color: var(--text-dark);">${cvInfo.Bio || cvInfo.bio}</p>
-                </div>
-            ` : ''}
-            
-            <!-- Education -->
-            ${cvInfo.Education || cvInfo.education ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">शैक्षिक-योग्यताः (Education)</h3>
-                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Education || cvInfo.education}</div>
-                </div>
-            ` : ''}
-            
-            <!-- Experience -->
-            ${cvInfo.Experience || cvInfo.experience ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">अनुभवः (Experience)</h3>
-                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Experience || cvInfo.experience}</div>
-                </div>
-            ` : ''}
-            
-            <!-- Publications -->
-            ${cvInfo.Publications || cvInfo.publications ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">प्रकाशनानि (Publications)</h3>
-                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Publications || cvInfo.publications}</div>
-                </div>
-            ` : ''}
-            
-            <!-- Awards -->
-            ${cvInfo.Awards || cvInfo.awards ? `
-                <div style="margin-bottom: 20px;">
-                    <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">पुरस्काराः (Awards & Honors)</h3>
-                    <div style="color: var(--text-dark); white-space: pre-line;">${cvInfo.Awards || cvInfo.awards}</div>
-                </div>
-            ` : ''}
-            
-            <!-- Teaching Portfolio -->
-            <div style="margin-bottom: 20px;">
-                <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">📚 शिक्षण-पोर्टफोलिओ (Teaching Portfolio)</h3>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;">
-                    ${ganas.map(g => `<span style="background: #FFF3E0; color: #E65100; padding: 4px 12px; border-radius: 16px; font-size: 0.85rem; font-weight: 600;">${g}</span>`).join('')}
-                </div>
-                <div style="margin-top: 12px; color: var(--text-dark); font-size: 0.95rem;">
-                    <strong>विषयाः (Subjects):</strong> ${subjects.join(', ') || '—'}
-                </div>
-            </div>
-            
-            <!-- Verified Contributions -->
-            <div style="margin-bottom: 20px;">
-                <h3 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">🌟 सत्यापित-विशेष-योगदानानि (Verified Contributions)</h3>
-                ${verifiedContribs.length > 0 ? `
-                    <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
-                        ${verifiedContribs.map(c => `
-                            <div style="background: #F3E5F5; border: 1px solid #CE93D8; border-radius: 8px; padding: 12px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                    <strong style="color: #4A148C;">${c.Title || c.title || 'Untitled'}</strong>
-                                    <span style="background: #E8F5E9; color: #2E7D32; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${c.Category || c.category || ''}</span>
-                                </div>
-                                <div style="color: var(--text-dark); font-size: 0.9rem;">${c.Description || c.description || ''}</div>
-                                ${c.Link || c.link ? `<div style="margin-top: 8px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.85rem;">📎 सन्दर्भ (Reference)</a></div>` : ''}
+    container.innerHTML = `
+        <div style="margin-bottom: 24px;">
+            <h2 style="color: #8B261D; margin: 0 0 8px 0; font-family: 'Playfair Display', serif; border-bottom: 2px solid #D95D16; padding-bottom: 8px;">
+                👥 आचार्य-सूची (Acharya Directory)
+            </h2>
+            <p style="color: var(--text-muted); margin: 0; font-size: 0.95rem;">Click on an Acharya card to view their full CV & Contributions</p>
+        </div>
+        <div id="acharyaDirectoryGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;">
+            ${acharyaList.map(a => {
+                const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === a.Name) || {};
+                const timetable = timetableData[a.Name] || [];
+                const ganas = [...new Set(timetable.map(t => t.gana).filter(Boolean))];
+                const subjects = [...new Set(timetable.map(t => t.subject).filter(Boolean))];
+                const designation = cvInfo.Designation || cvInfo.designation || 'आचार्यः';
+                const specialization = cvInfo.Specialization || cvInfo.specialization || '';
+                
+                return `
+                    <div class="acharya-directory-card" style="background: white; border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; cursor: pointer; transition: all 0.2s ease;" 
+                         onmouseover="this.style.borderColor='#D95D16'; this.style.boxShadow='0 4px 12px rgba(217,93,22,0.15)'" 
+                         onmouseout="this.style.borderColor='var(--border-light)'; this.style.boxShadow='none'"
+                         onclick="showProfileDetailView('${escapeQuotes(a.Name)}')">
+                        <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px;">
+                            <div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #8B261D, #D95D16); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; flex-shrink: 0;">
+                                ${a.Name.charAt(0)}
                             </div>
-                        `).join('')}
+                            <div style="flex: 1; min-width: 0;">
+                                <h3 style="margin: 0 0 4px 0; color: #2C1414; font-family: 'Playfair Display', serif; font-size: 1.2rem;">${a.Name}</h3>
+                                <p style="margin: 0; color: #D95D16; font-weight: 600; font-size: 0.9rem;">${designation}</p>
+                                ${specialization ? `<p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.85rem;">${specialization}</p>` : ''}
+                            </div>
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                            ${ganas.slice(0, 3).map(g => `<span style="background: #FFF3E0; color: #E65100; padding: 2px 8px; border-radius: 8px; font-size: 0.7rem; font-weight: 600;">${g}</span>`).join('')}
+                            ${ganas.length > 3 ? `<span style="background: var(--bg-secondary); color: var(--text-muted); padding: 2px 8px; border-radius: 8px; font-size: 0.7rem;">+${ganas.length - 3}</span>` : ''}
+                        </div>
+                        <div style="color: var(--text-muted); font-size: 0.8rem;">
+                            ${subjects.length} विषयाः | ${ganas.length} गणाः
+                        </div>
                     </div>
-                ` : `
-                    <p style="color: var(--text-muted); margin: 8px 0 0 0;">कोऽपि सत्यापितं योगदानं नास्ति (No verified contributions yet)</p>
-                `}
-            </div>
+                `;
+            }).join('')}
         </div>
     `;
+}
+
+function showProfileDetailView(acharyaName) {
+    isProfileDirectoryView = false;
+    currentProfileAcharya = acharyaName;
     
-    container.innerHTML = html;
+    const cvTab = document.getElementById('cvTabContent');
+    const contribTab = document.getElementById('contribTabContent');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    
+    // Show sub-tabs in detail view
+    if (cvTabBtn) cvTabBtn.style.display = 'inline-block';
+    if (contribTabBtn) contribTabBtn.style.display = 'inline-block';
+    
+    // Show admin selector for admin
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const isAdminUser = isAdmin === true;
+    if (isAdminUser && adminWrap) adminWrap.style.display = 'block';
+    
+    // Update admin dropdown selection if admin
+    if (isAdminUser) {
+        const selectEl = document.getElementById('profileAcharyaSelect');
+        if (selectEl) selectEl.value = acharyaName;
+    }
+    
+    // Reset to CV tab
+    switchAcharyaProfileSubTab('cv');
+    
+    // Load profile data
+    loadAcharyaProfile(acharyaName);
+    
+    // Inject back button at top of cvDisplayContainer
+    injectBackButton(acharyaName);
+}
+
+function injectBackButton(acharyaName) {
+    const container = document.getElementById('cvDisplayContainer');
+    if (!container) return;
+    
+    // Check if back button already exists
+    if (document.getElementById('backToDirectoryBtn')) return;
+    
+    const backBtn = document.createElement('div');
+    backBtn.id = 'backToDirectoryBtn';
+    backBtn.style.cssText = 'margin-bottom: 20px; text-align: left;';
+    backBtn.innerHTML = `
+        <button class="btn-primary btn-secondary" onclick="showProfileDirectoryView()" style="padding: 10px 20px; font-size: 0.95rem;">
+            ← आचार्य-सूची (Back to Directory)
+        </button>
+    `;
+    container.insertBefore(backBtn, container.firstChild);
+}
+
+function removeBackButton() {
+    const btn = document.getElementById('backToDirectoryBtn');
+    if (btn) btn.remove();
+}
+
+function switchAcharyaProfileSubTab(subtab) {
+    document.querySelectorAll('#acharyaProfileSubTabs .pill-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.subtab === subtab);
+    });
+    document.querySelectorAll('.acharya-profile-tab-panel').forEach(panel => {
+        panel.style.display = 'none';
+    });
+    
+    const targetPanel = document.getElementById(subtab === 'cv' ? 'cvTabContent' : 'contribTabContent');
+    if (targetPanel) targetPanel.style.display = 'block';
+    
+    if (subtab === 'cv' && currentViewedAcharya) {
+        renderAcharyaCV(currentViewedAcharya);
+    } else if (subtab === 'contributions' && currentViewedAcharya) {
+        renderContributionsList(currentViewedAcharya);
+    }
+}
+
+function renderProfileMetrics(acharyaName) {
+    try {
+        const lessonsEl = document.getElementById('cvMetricLessons');
+        const syllabusEl = document.getElementById('cvMetricSyllabus');
+        const contribEl = document.getElementById('cvMetricContributions');
+        
+        if (!lessonsEl || !syllabusEl || !contribEl) return;
+        
+        const target = String(acharyaName || '').trim();
+        
+        // 1. Total Lessons Logged
+        const totalLessons = (fetchedLogs || []).filter(l => 
+            String(l['आचार्यः (Acharya)'] || l.Acharya || '').trim() === target
+        ).length;
+        lessonsEl.textContent = totalLessons;
+        
+        // 2. Syllabus Completion %
+        let syllabusPct = 0;
+        const matchedKey = Object.keys(timetableData || {}).find(k => String(k).trim() === target);
+        const achTimetable = matchedKey ? (timetableData[matchedKey] || []) : [];
+        if (achTimetable.length > 0) {
+            const subjectKeys = [...new Set(achTimetable.map(t => makeKey(target, t.gana, t.subject)))];
+            let total = 0, completed = 0;
+            const syllabus = getSyllabusData();
+            subjectKeys.forEach(key => {
+                const entries = syllabus[key] || [];
+                total += entries.length;
+                completed += entries.filter(e => e.completed === true).length;
+            });
+            syllabusPct = total > 0 ? Math.round((completed / total) * 100) : 0;
+        }
+        syllabusEl.textContent = syllabusPct + '%';
+        
+        // 3. Contributions: Verified / Total
+        const contribs = (acharyaContributionsData || []).filter(c => 
+            String(c.Acharya || c.acharya || '').trim() === target
+        );
+        const verified = contribs.filter(c => String(c.Status || c.status || '').toLowerCase() === 'verified').length;
+        contribEl.textContent = `${verified} / ${contribs.length}`;
+    } catch (err) {
+        console.error('[renderProfileMetrics] Error:', err);
+    }
+}
+
+function renderAcharyaCV(acharyaName) {
+    try {
+        const container = document.getElementById('cvDisplayContainer');
+        if (!container) return;
+        
+        const target = String(acharyaName || '').trim();
+        
+        // Permission check: can edit if own profile or admin
+        const canEdit = (target === String(currentLoggedIn || '').trim()) || (isAdmin === true);
+        
+        // Find acharya basic info
+        const acharyaInfo = (acharyasData || []).find(a => String(a.Name || '').trim() === target) || {};
+        const cvInfo = (acharyaCVData || []).find(c => String(c.Acharya || c.acharya || '').trim() === target) || {};
+        
+        // Teaching portfolio from timetable - filter by trimmed acharya name
+        const matchedKey = Object.keys(timetableData || {}).find(k => String(k).trim() === target);
+        const achTimetable = matchedKey ? (timetableData[matchedKey] || []) : [];
+        const ganas = [...new Set(achTimetable.map(t => t.gana).filter(Boolean))];
+        const subjects = [...new Set(achTimetable.map(t => t.subject).filter(Boolean))];
+        
+        // Verified contributions
+        const verifiedContribs = (acharyaContributionsData || []).filter(c => 
+            String(c.Acharya || c.acharya || '').trim() === target && 
+            String(c.Status || c.status || '').toLowerCase() === 'verified'
+        );
+        
+        // Build teaching schedule table
+        const scheduleRows = achTimetable.map(t => `
+            <tr style="border-bottom: 1px solid var(--border-light);">
+                <td style="padding: 8px 12px; color: var(--text-dark); font-weight: 600;">${t.gana || '—'}</td>
+                <td style="padding: 8px 12px; color: var(--text-dark);">${t.subject || '—'}</td>
+                <td style="padding: 8px 12px; color: var(--text-muted); font-size: 0.9rem;">${t.time || '—'}</td>
+            </tr>
+        `).join('');
+        
+        const html = `
+            <div style="font-family: 'Playfair Display', serif; color: #2C1414; line-height: 1.7;">
+                <!-- Header: Basic Details -->
+                <div style="text-align: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid #8B261D;">
+                    <h1 style="margin: 0 0 8px 0; font-size: 2.2rem; color: #8B261D;">${target}</h1>
+                    <div style="color: #D95D16; font-weight: 600; font-size: 1.1rem;">${cvInfo.Designation || cvInfo.designation || 'आचार्यः'}</div>
+                    <div style="color: var(--text-muted); font-size: 0.95rem; margin-top: 4px;">${acharyaInfo.Email || acharyaInfo.email || '—'} | ${acharyaInfo.Vedapatha_Mapping || acharyaInfo.vedapatha_mapping || '—'}</div>
+                </div>
+                
+                <!-- Teaching Schedule / पाठन-समयसारिणी -->
+                <div style="margin-bottom: 24px;">
+                    <h3 style="color: #8B261D; margin: 0 0 12px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">📅 पाठन-समयसारिणी (Teaching Schedule)</h3>
+                    ${achTimetable.length > 0 ? `
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.95rem;">
+                                <thead>
+                                    <tr style="background: #FFF8F0; border-bottom: 2px solid #D95D16;">
+                                        <th style="padding: 10px 12px; text-align: left; color: #8B261D; font-weight: 700;">गणः (Class/Gana)</th>
+                                        <th style="padding: 10px 12px; text-align: left; color: #8B261D; font-weight: 700;">विषयः (Subject)</th>
+                                        <th style="padding: 10px 12px; text-align: left; color: #8B261D; font-weight: 700;">समयः (Time)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${scheduleRows}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : `
+                        <p style="color: var(--text-muted); margin: 8px 0 0 0;">कोऽपि पाठः अनुसूचितः नास्ति (No classes scheduled)</p>
+                    `}
+                </div>
+                
+                <!-- Academic CV Details -->
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 12px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">📜 शैक्षणिक-परिचयः (Academic CV)</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+                        <!-- Bio -->
+                        <div style="background: #FFF8F0; border: 1px solid #FFD8A8; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #8B261D; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">परिचयः (Bio)</h4>
+                            <p style="margin: 0; color: var(--text-dark); white-space: pre-line;">${cvInfo.Bio || cvInfo.bio || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                        <!-- Education -->
+                        <div style="background: #E8F5E9; border: 1px solid #A5D6A7; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #2E7D32; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #4CAF50; padding-bottom: 4px;">विद्याभ्यासः (Education)</h4>
+                            <p style="margin: 0; color: var(--text-dark); white-space: pre-line;">${cvInfo.Education || cvInfo.education || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                        <!-- Experience -->
+                        <div style="background: #F3E5F5; border: 1px solid #CE93D8; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #4A148C; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #9C27B0; padding-bottom: 4px;">अनुभवः (Experience)</h4>
+                            <p style="margin: 0; color: var(--text-dark); white-space: pre-line;">${cvInfo.Experience || cvInfo.experience || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                        <!-- Publications -->
+                        <div style="background: #E3F2FD; border: 1px solid #90CAF9; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #1565C0; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #2196F3; padding-bottom: 4px;">प्रकाशनानि (Publications)</h4>
+                            <p style="margin: 0; color: var(--text-dark); white-space: pre-line;">${cvInfo.Publications || cvInfo.publications || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                        <!-- Awards -->
+                        <div style="background: #FFF3E0; border: 1px solid #FFB74D; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #E65100; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #FF9800; padding-bottom: 4px;">पुरस्काराः (Awards & Honors)</h4>
+                            <p style="margin: 0; color: var(--text-dark); white-space: pre-line;">${cvInfo.Awards || cvInfo.awards || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                        <!-- Specialization -->
+                        <div style="background: #FCE4EC; border: 1px solid #F48FB1; border-radius: 10px; padding: 16px;">
+                            <h4 style="color: #C2185B; margin: 0 0 8px 0; font-size: 1rem; border-bottom: 1px solid #E91E63; padding-bottom: 4px;">विशेषीकरणम् (Specialization)</h4>
+                            <p style="margin: 0; color: var(--text-dark);">${cvInfo.Specialization || cvInfo.specialization || '<em style="color: var(--text-muted);">विवरणं न योजितम् (Edit CV to add)</em>'}</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Verified Contributions -->
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #8B261D; margin: 0 0 12px 0; font-size: 1.3rem; border-bottom: 1px solid #D95D16; padding-bottom: 4px;">🌟 सत्यापित-विशेष-योगदानानि (Verified Contributions)</h3>
+                    ${verifiedContribs.length > 0 ? `
+                        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
+                            ${verifiedContribs.map(c => `
+                                <div style="background: #F3E5F5; border: 1px solid #CE93D8; border-radius: 8px; padding: 12px;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                        <strong style="color: #4A148C;">${c.Title || c.title || 'Untitled'}</strong>
+                                        <span style="background: #E8F5E9; color: #2E7D32; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${c.Category || c.category || ''}</span>
+                                    </div>
+                                    <div style="color: var(--text-dark); font-size: 0.9rem;">${c.Description || c.description || ''}</div>
+                                    ${c.Link || c.link ? `<div style="margin-top: 8px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.85rem;">📎 सन्दर्भ (Reference)</a></div>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : `
+                        <p style="color: var(--text-muted); margin: 8px 0 0 0;">कोऽपि सत्यापितं योगदानं नास्ति (No verified contributions yet)</p>
+                    `}
+                </div>
+                
+                <!-- Edit CV Button (only for owner or admin) -->
+                ${canEdit ? `
+                    <div style="text-align: right; margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border-light);">
+                        <button class="btn-primary" id="btnEditCV" onclick="toggleCVEditForm()" style="background: var(--secondary-accent);">✏️ सम्पादयतु (Edit CV)</button>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+        
+        container.innerHTML = html;
+    } catch (err) {
+        console.error('[renderAcharyaCV] Error:', err);
+    }
 }
 
 function toggleCVEditForm() {
@@ -4797,9 +5001,16 @@ function toggleCVEditForm() {
     const btn = document.getElementById('btnEditCV');
     if (!formWrap || !btn) return;
     
+    const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
+    const canEdit = (acharyaName === currentLoggedIn) || (isAdmin === true);
+    
+    if (!canEdit) {
+        showToast('आप इस प्रोफ़ाइल को संपादित नहीं कर सकते', 'error');
+        return;
+    }
+    
     if (formWrap.style.display === 'none') {
         // Pre-fill form with current CV data
-        const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
         if (acharyaName) {
             const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === acharyaName) || {};
             document.getElementById('cvDesignation').value = cvInfo.Designation || cvInfo.designation || '';
@@ -4820,7 +5031,12 @@ function toggleCVEditForm() {
 
 async function saveAcharyaCV() {
     const acharyaName = isAdmin ? document.getElementById('profileAcharyaSelect')?.value : currentLoggedIn;
-    if (!acharyaName) return alert('आचार्यं चिनोतु (Select an Acharya)');
+    const canEdit = (acharyaName === currentLoggedIn) || (isAdmin === true);
+    
+    if (!acharyaName || !canEdit) {
+        alert('आप इस प्रोफ़ाइल को संपादित नहीं कर सकते (Cannot edit this profile)');
+        return;
+    }
     
     const data = {
         designation: document.getElementById('cvDesignation').value.trim(),
@@ -4872,78 +5088,145 @@ async function saveAcharyaCV() {
 }
 
 function renderContributionsList(acharyaName) {
-    const container = document.getElementById('contribListContainer');
-    if (!container) return;
-    
-    const contribs = (acharyaContributionsData || []).filter(c => 
-        (c.Acharya || c.acharya || '') === acharyaName
-    ).sort((a, b) => new Date(b.Date || b.date || 0) - new Date(a.Date || a.date || 0));
-    
-    if (contribs.length === 0) {
-        container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 40px;">कोऽपि योगदानं नास्ति (No contributions yet). <button class="btn-primary" onclick="toggleContribForm()" style="margin-left: 12px;">+ नूतनं योगदानम् जोडयतु</button></p>';
-        return;
-    }
-    
-    container.innerHTML = contribs.map(c => {
-        const status = (c.Status || c.status || 'Pending');
-        const isVerified = status.toLowerCase() === 'verified';
-        const isPending = status.toLowerCase() === 'pending';
-        const isAdminUser = isAdmin === true;
-        const isOwn = (c.Acharya || c.acharya || '') === currentLoggedIn;
+    try {
+        const container = document.getElementById('contribListContainer');
+        if (!container) return;
         
-        const statusBadge = isVerified 
-            ? '<span style="background: #E8F5E9; color: #2E7D32; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">✓ Verified</span>'
-            : '<span style="background: #FFF3E0; color: #E65100; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">⏳ Pending</span>';
+        const isOwner = (acharyaName === currentLoggedIn);
+        const isAdminUser = (isAdmin === true);
+        const canManage = isOwner || isAdminUser;
         
-        const categoryMap = {
-            'institutional': 'गुरुकुल-सहायः',
-            'student_initiative': 'छात्रोपक्रमः',
-            'classroom_innovation': 'शिक्षण-नूतनप्रविधिः'
-        };
-        const catLabel = categoryMap[c.Category || c.category] || (c.Category || c.category || '');
+        const contribs = (acharyaContributionsData || []).filter(c => 
+            (c.Acharya || c.acharya || '') === acharyaName
+        ).sort((a, b) => new Date(b.Date || b.date || 0) - new Date(a.Date || a.date || 0));
         
-        let adminControls = '';
-        if (isAdminUser) {
-            adminControls = `
-                <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                    ${!isVerified ? `
-                        <input type="text" id="adminRemark_${c.ID || c.id}" class="form-control" placeholder="प्रशासक-अभिप्रायः (Admin Remark)" style="width: auto; flex: 1; min-width: 200px;">
-                        <button class="btn-primary" onclick="verifyContribution('${c.ID || c.id}', '${acharyaName}')" style="background: var(--success-green);">✓ अनुमोदयतु (Verify)</button>
-                    ` : `
-                        <div style="color: var(--text-muted); font-size: 0.85rem; background: #E8F5E9; padding: 6px 12px; border-radius: 6px;">
-                            ✓ Verified by Admin | ${c.AdminRemark || c.adminRemark ? 'Remark: ' + (c.AdminRemark || c.adminRemark) : 'No remark'}
-                        </div>
-                    `}
-                    <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
-                </div>
-            `;
-        } else if (isOwn && isPending) {
-            adminControls = `
-                <div style="margin-top: 12px; text-align: right;">
-                    <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
-                </div>
-            `;
+        if (contribs.length === 0) {
+            container.innerHTML = canManage ? 
+                '<p style="text-align: center; color: var(--text-muted); padding: 40px;">कोऽपि योगदानं नास्ति (No contributions yet). <button class="btn-primary" onclick="toggleContribForm()" style="margin-left: 12px;">+ नूतनं योगदानम् जोडयतु</button></p>' :
+                '<p style="text-align: center; color: var(--text-muted); padding: 40px;">कोऽपि योगदानं नास्ति (No contributions yet)</p>';
+            return;
         }
         
-        return `
-            <div style="background: white; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                            <strong style="color: var(--primary-brand); font-size: 1.05rem;">${c.Title || c.title || 'Untitled'}</strong>
-                            <span style="background: #F3E5F5; color: #4A148C; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${catLabel}</span>
-                            ${statusBadge}
+        container.innerHTML = contribs.map(c => {
+            const status = (c.Status || c.status || 'Pending');
+            const isVerified = status.toLowerCase() === 'verified';
+            const isPending = status.toLowerCase() === 'pending';
+            const isOwnContrib = (c.Acharya || c.acharya || '') === currentLoggedIn;
+            
+            const statusBadge = isVerified 
+                ? '<span style="background: #E8F5E9; color: #2E7D32; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">✓ Verified</span>'
+                : '<span style="background: #FFF3E0; color: #E65100; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">⏳ Pending</span>';
+            
+            const categoryMap = {
+                'institutional': 'गुरुकुल-सहायः',
+                'student_initiative': 'छात्रोपक्रमः',
+                'classroom_innovation': 'शिक्षण-नूतनप्रविधिः'
+            };
+            const catLabel = categoryMap[c.Category || c.category] || (c.Category || c.category || '');
+            
+            // Permission logic:
+            // - Admin: sees verify/remark controls on pending, can delete any
+            // - Owner: sees delete on own pending, can add new contributions
+            // - Others: read-only, sees verified contributions only (or all but no controls)
+            
+            const showVerifyControls = isAdminUser && isPending;
+            const showDeleteButton = isAdminUser || (isOwnContrib && isPending);
+            const showAddForm = canManage;
+            
+            let actionControls = '';
+            if (showVerifyControls) {
+                actionControls = `
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                        <input type="text" id="adminRemark_${c.ID || c.id}" class="form-control" placeholder="प्रशासक-अभिप्रायः (Admin Remark)" style="width: auto; flex: 1; min-width: 200px;">
+                        <button class="btn-primary" onclick="verifyContribution('${c.ID || c.id}', '${acharyaName}')" style="background: var(--success-green);">✓ अनुमोदयतु (Verify)</button>
+                        <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
+                    </div>
+                `;
+            } else if (isVerified && isAdminUser) {
+                actionControls = `
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-light); display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                        <div style="color: var(--text-muted); font-size: 0.85rem; background: #E8F5E9; padding: 6px 12px; border-radius: 6px; flex: 1;">
+                            ✓ Verified by Admin | ${c.AdminRemark || c.adminRemark ? 'Remark: ' + (c.AdminRemark || c.adminRemark) : 'No remark'}
                         </div>
-                        <div style="color: var(--text-muted); font-size: 0.85rem;">📅 ${c.Date || c.date || ''}</div>
+                        <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
+                    </div>
+                `;
+            } else if (showDeleteButton) {
+                actionControls = `
+                    <div style="margin-top: 12px; text-align: right;">
+                        <button class="btn-primary btn-danger" onclick="deleteContribution('${c.ID || c.id}', '${acharyaName}')" style="padding: 6px 12px; font-size: 0.85rem;">🗑️ निरस्यतु (Delete)</button>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div style="background: white; border: 1px solid var(--border-light); border-radius: 12px; padding: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                                <strong style="color: var(--primary-brand); font-size: 1.05rem;">${c.Title || c.title || 'Untitled'}</strong>
+                                <span style="background: #F3E5F5; color: #4A148C; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;">${catLabel}</span>
+                                ${statusBadge}
+                            </div>
+                            <div style="color: var(--text-muted); font-size: 0.85rem;">📅 ${c.Date || c.date || ''}</div>
+                        </div>
+                    </div>
+                    <div style="color: var(--text-dark); margin-bottom: 12px; line-height: 1.6;">${c.Description || c.description || ''}</div>
+                    ${(c.Link || c.link) ? `<div style="margin-bottom: 12px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.9rem;">📎 सन्दर्भ-लिङ्कः (Reference Link)</a></div>` : ''}
+                    ${c.AdminRemark || c.adminRemark ? `<div style="background: #FFF8E1; border-left: 3px solid #FBC02D; padding: 8px 12px; border-radius: 0 6px 6px 0; margin-bottom: 12px; font-size: 0.9rem;"><strong style="color: #B76E00;">प्रशासक-अभिप्रायः:</strong> ${c.AdminRemark || c.adminRemark}</div>` : ''}
+                    ${actionControls}
+                </div>
+            `;
+        }).join('');
+        
+        // Add contribution form at top if can manage
+        if (canManage) {
+            const addFormHtml = `
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; margin-bottom: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h4 style="color: var(--primary-brand); margin: 0; font-family: 'Playfair Display', serif;">+ नूतनं योगदानम् (Add Contribution)</h4>
+                        <button class="btn-primary btn-secondary" onclick="toggleContribForm()" style="padding: 4px 12px; font-size: 0.85rem;">सङ्कोचयतु (Collapse)</button>
+                    </div>
+                    
+                    <div id="contribFormWrap" style="display: block;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px;">
+                            <div class="form-group">
+                                <label class="form-label">दिनाङ्कः (Date) *</label>
+                                <input type="date" id="contribDate" class="form-control">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">श्रेणी (Category) *</label>
+                                <select id="contribCategory" class="form-control" required>
+                                    <option value="">-- चिनोतु --</option>
+                                    <option value="institutional">गुरुकुल-सहायः (Institutional)</option>
+                                    <option value="student_initiative">छात्रोपक्रमः (Student Initiative)</option>
+                                    <option value="classroom_innovation">शिक्षण-नूतनप्रविधिः (Classroom Innovation)</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="grid-column: 1 / -1;">
+                                <label class="form-label">शीर्षकम् (Title) *</label>
+                                <input type="text" id="contribTitle" class="form-control" placeholder="उदाः नव्य-शिक्षण-पद्धतिः, नूतन-उत्सव-आयोजनम्" required>
+                            </div>
+                            <div class="form-group" style="grid-column: 1 / -1;">
+                                <label class="form-label">विवरणम् (Description) *</label>
+                                <textarea id="contribDescription" class="form-control" rows="3" placeholder="योगदानस्य विस्तृत-विवरणम् लिखतु..." required></textarea>
+                            </div>
+                            <div class="form-group" style="grid-column: 1 / -1;">
+                                <label class="form-label">सन्दर्भ-लिङ्कः (Reference Link - Optional)</label>
+                                <input type="url" id="contribLink" class="form-control" placeholder="https://drive.google.com/... (Google Drive photo/doc link)">
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <button class="btn-primary" onclick="submitContribution()" style="background: var(--secondary-accent);">योगदानं योजयतु (Submit)</button>
+                        </div>
                     </div>
                 </div>
-                <div style="color: var(--text-dark); margin-bottom: 12px; line-height: 1.6;">${c.Description || c.description || ''}</div>
-                ${(c.Link || c.link) ? `<div style="margin-bottom: 12px;"><a href="${c.Link || c.link}" target="_blank" style="color: #1565C0; font-size: 0.9rem;">📎 सन्दर्भ-लिङ्कः (Reference Link)</a></div>` : ''}
-                ${c.AdminRemark || c.adminRemark ? `<div style="background: #FFF8E1; border-left: 3px solid #FBC02D; padding: 8px 12px; border-radius: 0 6px 6px 0; margin-bottom: 12px; font-size: 0.9rem;"><strong style="color: #B76E00;">प्रशासक-अभिप्रायः:</strong> ${c.AdminRemark || c.adminRemark}</div>` : ''}
-                ${adminControls}
-            </div>
-        `;
-    }).join('');
+            `;
+            container.innerHTML = addFormHtml + container.innerHTML;
+        }
+    } catch (err) {
+        console.error('[renderContributionsList] Error:', err);
+    }
 }
 
 function toggleContribForm() {
@@ -5072,6 +5355,180 @@ async function deleteContribution(contribId, acharyaName) {
         console.error('Delete contribution error:', e);
         alert('दोषः जातः!');
     }
+}
+
+/**
+ * Called when sidebar "आचार्य-विवरणम्" is clicked
+ * Defaults to Directory view
+ */
+function initAcharyaProfileView() {
+    // Wire up sub-tab switching
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    if (cvTabBtn) cvTabBtn.onclick = () => switchAcharyaProfileSubTab('cv');
+    if (contribTabBtn) contribTabBtn.onclick = () => switchAcharyaProfileSubTab('contributions');
+    
+    // Wire up delegated click on directory grid (event delegation)
+    const grid = document.getElementById('acharyaDirectoryGrid');
+    if (grid && !grid.dataset.listenerAttached) {
+        grid.addEventListener('click', (e) => {
+            const card = e.target.closest('.acharya-dir-card');
+            if (card && card.dataset.acharya) {
+                const selectedName = decodeURIComponent(card.dataset.acharya);
+                openAcharyaProfile(selectedName);
+            }
+        });
+        grid.dataset.listenerAttached = 'true';
+    }
+    
+    // Default to directory view
+    showAcharyaDirectory();
+    
+    // Admin selector setup (only visible in detail view)
+    const isAdminUser = isAdmin === true;
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const selectEl = document.getElementById('profileAcharyaSelect');
+    if (isAdminUser) {
+        if (adminWrap) adminWrap.style.display = 'none'; // hidden in directory
+        if (selectEl) {
+            selectEl.innerHTML = '<option value="">-- आचार्यं चिनोतु (Select Acharya) --</option>';
+            (acharyasData || []).forEach(a => {
+                if (a.Name && a.Name.trim()) {
+                    const opt = document.createElement('option');
+                    opt.value = a.Name;
+                    opt.textContent = a.Name;
+                    selectEl.appendChild(opt);
+                }
+            });
+            selectEl.onchange = () => {
+                if (selectEl.value) openAcharyaProfile(selectEl.value);
+            };
+        }
+    } else {
+        if (adminWrap) adminWrap.style.display = 'none';
+    }
+}
+
+/**
+ * Called when user clicks bottom-left user badge
+ * Opens Individual Profile Mode for currentLoggedIn
+ */
+function openMyAcharyaProfile() {
+    if (!currentLoggedIn) return;
+    showSection('acharyaProfileView');
+    // Small timeout to ensure view is shown before rendering
+    setTimeout(() => openAcharyaProfile(currentLoggedIn), 50);
+}
+
+/**
+ * Show Directory View (State A)
+ */
+function showAcharyaDirectory() {
+    currentViewedAcharya = null;
+    
+    const dirWrap = document.getElementById('acharyaDirectoryWrap');
+    const detailWrap = document.getElementById('acharyaDetailWrap');
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    
+    if (dirWrap) dirWrap.style.display = 'block';
+    if (detailWrap) detailWrap.style.display = 'none';
+    if (adminWrap) adminWrap.style.display = 'none';
+    if (cvTabBtn) cvTabBtn.style.display = 'none';
+    if (contribTabBtn) contribTabBtn.style.display = 'none';
+    
+    renderAcharyaDirectory();
+}
+
+/**
+ * Open Individual Profile View (State B)
+ */
+function openAcharyaProfile(acharyaName) {
+    if (!acharyaName) return;
+    currentViewedAcharya = acharyaName;
+    
+    const dirWrap = document.getElementById('acharyaDirectoryWrap');
+    const detailWrap = document.getElementById('acharyaDetailWrap');
+    const adminWrap = document.getElementById('adminProfileSelectorWrap');
+    const cvTabBtn = document.querySelector('.pill-tab[data-subtab="cv"]');
+    const contribTabBtn = document.querySelector('.pill-tab[data-subtab="contributions"]');
+    const selectEl = document.getElementById('profileAcharyaSelect');
+    
+    if (dirWrap) dirWrap.style.display = 'none';
+    if (detailWrap) detailWrap.style.display = 'block';
+    if (cvTabBtn) cvTabBtn.style.display = 'inline-block';
+    if (contribTabBtn) contribTabBtn.style.display = 'inline-block';
+    
+    // Admin selector visible for admin in detail view
+    const isAdminUser = isAdmin === true;
+    if (isAdminUser && adminWrap) adminWrap.style.display = 'block';
+    if (isAdminUser && selectEl) selectEl.value = acharyaName;
+    
+    // Update title
+    const titleEl = document.getElementById('acharyaDetailTitle');
+    if (titleEl) titleEl.textContent = acharyaName;
+    
+    // Reset to CV tab
+    switchAcharyaProfileSubTab('cv');
+    
+    // Load all profile data
+    loadAcharyaProfile(acharyaName);
+}
+
+/**
+ * Render Directory Grid into #acharyaDirectoryGrid
+ */
+function renderAcharyaDirectory() {
+    const grid = document.getElementById('acharyaDirectoryGrid');
+    if (!grid) return;
+    
+    const acharyaList = (acharyasData || []).filter(a => a.Name && a.Name.trim());
+    
+    grid.innerHTML = acharyaList.map(a => {
+        const cvInfo = (acharyaCVData || []).find(c => (c.Acharya || c.acharya || '') === a.Name) || {};
+        const timetable = timetableData[a.Name] || [];
+        const ganas = [...new Set(timetable.map(t => t.gana).filter(Boolean))];
+        const subjects = [...new Set(timetable.map(t => t.subject).filter(Boolean))];
+        const designation = cvInfo.Designation || cvInfo.designation || 'आचार्यः';
+        const specialization = cvInfo.Specialization || cvInfo.specialization || '';
+        
+        return `
+            <div class="acharya-dir-card" 
+                 data-acharya="${encodeURIComponent(a.Name)}"
+                 style="background: white; border: 1px solid var(--border-light); border-radius: 14px; padding: 20px; cursor: pointer; transition: all 0.2s ease;"
+                 onmouseover="this.style.borderColor='#D95D16'; this.style.boxShadow='0 4px 12px rgba(217,93,22,0.15)'"
+                 onmouseout="this.style.borderColor='var(--border-light)'; this.style.boxShadow='none'">
+                <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px;">
+                    <div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #8B261D, #D95D16); color: white; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; flex-shrink: 0;">
+                        ${a.Name.charAt(0)}
+                    </div>
+                    <div style="flex: 1; min-width: 0;">
+                        <h3 style="margin: 0 0 4px 0; color: #2C1414; font-family: 'Playfair Display', serif; font-size: 1.2rem;">${a.Name}</h3>
+                        <p style="margin: 0; color: #D95D16; font-weight: 600; font-size: 0.9rem;">${designation}</p>
+                        ${specialization ? `<p style="margin: 4px 0 0 0; color: var(--text-muted); font-size: 0.85rem;">${specialization}</p>` : ''}
+                    </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                    ${ganas.slice(0, 3).map(g => `<span style="background: #FFF3E0; color: #E65100; padding: 2px 8px; border-radius: 8px; font-size: 0.7rem; font-weight: 600;">${g}</span>`).join('')}
+                    ${ganas.length > 3 ? `<span style="background: var(--bg-secondary); color: var(--text-muted); padding: 2px 8px; border-radius: 8px; font-size: 0.7rem;">+${ganas.length - 3}</span>` : ''}
+                </div>
+                <div style="color: var(--text-muted); font-size: 0.8rem;">
+                    ${subjects.length} विषयाः | ${ganas.length} गणाः
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * Load and render all profile data for an acharya
+ */
+function loadAcharyaProfile(acharyaName) {
+    if (!acharyaName) return;
+    renderProfileMetrics(acharyaName);
+    renderAcharyaCV(acharyaName);
+    renderContributionsList(acharyaName);
 }
 
 function printAcharyaCV() {
