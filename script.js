@@ -266,6 +266,9 @@ function initializeApp() {
         dateInputObj.setAttribute('readonly', 'true');
     }
     
+    // Initialize date selector for backdated lesson logging
+    initDateSelector();
+    
     populateAcharyaDropdowns();
     setupPareeksheDropdown();
     updateTodayView();
@@ -356,6 +359,7 @@ let isAdmin = false;
 let allSettingsArray = [];
 let hasShownPendingPopup = false;
 let isDataLoaded = false;
+let selectedLogDate = "";
 // Acharya username map: lowercase username -> { sanskritName, password }
 let acharyaUsernameMap = {};
 // Raw acharyas data from Google Sheets for login verification
@@ -1275,7 +1279,7 @@ function openLoginModal() {
     if (currentLoggedIn) {
         showSection('entryFormSection');
         switchEntryTab('classes');
-        populateClassDropdown(currentLoggedIn, document.getElementById('dateInput').value);
+        populateClassDropdown(currentLoggedIn, selectedLogDate);
         renderAcharyaMessages(); checkAvalokanamStatus();
         document.getElementById('attendanceSection').style.display = "none";
     } else if (isAdmin) {
@@ -2429,7 +2433,8 @@ function openAdminLogEntry() {
     document.getElementById('loggedInAcharya').innerText = "प्रबन्धकः (Admin Entry)";
     const dateInput = document.getElementById('dateInput');
     dateInput.removeAttribute('readonly');
-    populateAdminClassDropdown(dateInput.value);
+    dateInput.value = selectedLogDate;
+    populateAdminClassDropdown(selectedLogDate);
     document.getElementById('attendanceSection').style.display = "none";
     const msgContainer = document.getElementById('acharyaMessageContainer'); if(msgContainer) msgContainer.innerHTML = "";
     const avBanner = document.getElementById('avalokanamAlertBanner'); if(avBanner) avBanner.style.display = "none";
@@ -2723,6 +2728,159 @@ function switchEntryTab(tab) {
     }
 }
 
+// ============================================================
+// DATE SELECTOR — BACKDATED LESSON LOGGING
+// ============================================================
+
+function initDateSelector() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${yyyy}-${mm}-${dd}`;
+    selectedLogDate = todayStr;
+
+    const dateInput = document.getElementById('lessonLogDateInput');
+    if (dateInput) {
+        dateInput.value = todayStr;
+        dateInput.setAttribute('max', todayStr);
+    }
+    updateDateSelectorUI();
+}
+
+function setLogDate(mode) {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+
+    let target = new Date(today);
+    if (mode === 'yesterday') target.setDate(today.getDate() - 1);
+    else if (mode === 'dayBefore') target.setDate(today.getDate() - 2);
+    else target = today;
+
+    const ty = target.getFullYear();
+    const tmm = String(target.getMonth() + 1).padStart(2, '0');
+    const tdd = String(target.getDate()).padStart(2, '0');
+    selectedLogDate = `${ty}-${tmm}-${tdd}`;
+
+    const dateInput = document.getElementById('lessonLogDateInput');
+    if (dateInput) dateInput.value = selectedLogDate;
+
+    // Also sync the form's dateInput
+    const formDateInput = document.getElementById('dateInput');
+    if (formDateInput) formDateInput.value = selectedLogDate;
+
+    updateDateSelectorUI();
+    reRenderEntryFormForDate();
+}
+
+function setLogDateFromInput() {
+    const dateInput = document.getElementById('lessonLogDateInput');
+    if (!dateInput || !dateInput.value) return;
+    selectedLogDate = dateInput.value;
+
+    // Remove active state from all pills
+    ['pillToday','pillYesterday','pillDayBefore'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+            btn.classList.remove('active');
+            btn.style.borderColor = 'var(--border-light)';
+            btn.style.color = '#2C1414';
+            btn.style.background = '#FFFFFF';
+        }
+    });
+
+    // Sync form dateInput
+    const formDateInput = document.getElementById('dateInput');
+    if (formDateInput) formDateInput.value = selectedLogDate;
+
+    updateDateSelectorUI();
+    reRenderEntryFormForDate();
+}
+
+function updateDateSelectorUI() {
+    const today = new Date();
+    const ty = today.getFullYear();
+    const tmm = String(today.getMonth() + 1).padStart(2, '0');
+    const tdd = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${ty}-${tmm}-${tdd}`;
+
+    const isToday = selectedLogDate === todayStr;
+
+    // Update pill states
+    const pillMap = {
+        'today': 'pillToday',
+        'yesterday': 'pillYesterday',
+        'dayBefore': 'pillDayBefore'
+    };
+
+    // Determine which pill matches (if any)
+    let activeMode = null;
+    if (isToday) activeMode = 'today';
+    else {
+        const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+        const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`;
+        if (selectedLogDate === yStr) activeMode = 'yesterday';
+        else {
+            const dayBefore = new Date(today); dayBefore.setDate(today.getDate() - 2);
+            const dbStr = `${dayBefore.getFullYear()}-${String(dayBefore.getMonth()+1).padStart(2,'0')}-${String(dayBefore.getDate()).padStart(2,'0')}`;
+            if (selectedLogDate === dbStr) activeMode = 'dayBefore';
+        }
+    }
+
+    Object.entries(pillMap).forEach(([mode, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const isActive = activeMode === mode;
+        btn.classList.toggle('active', isActive);
+        if (isActive) {
+            btn.style.borderColor = '#8B261D';
+            btn.style.color = '#8B261D';
+            btn.style.background = '#FFFFFF';
+        } else {
+            btn.style.borderColor = 'var(--border-light)';
+            btn.style.color = '#2C1414';
+            btn.style.background = '#FFFFFF';
+        }
+    });
+
+    // Toggle warning banner
+    const notice = document.getElementById('pastDateNotice');
+    const display = document.getElementById('pastDateDisplay');
+    if (notice && display) {
+        if (isToday) {
+            notice.style.display = 'none';
+        } else {
+            // Format as DD-MM-YYYY
+            const d = new Date(selectedLogDate + 'T00:00:00');
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const yyyy = d.getFullYear();
+            display.textContent = `${dd}-${mm}-${yyyy}`;
+            notice.style.display = 'flex';
+        }
+    }
+}
+
+function reRenderEntryFormForDate() {
+    // If entry form is visible, re-render class dropdown for selected date
+    const entrySection = document.getElementById('entryFormSection');
+    if (!entrySection || entrySection.style.display === 'none') return;
+
+    const currentAcharya = currentLoggedIn;
+    if (currentAcharya) {
+        populateClassDropdown(currentAcharya, selectedLogDate);
+        document.getElementById('attendanceSection').style.display = "none";
+        document.getElementById('leaveGroup').style.display = "none";
+        document.getElementById('descriptionInput').value = "";
+        document.getElementById('submitBtn').innerText = "समर्पयतु (Submit)";
+    } else if (isAdmin) {
+        populateAdminClassDropdown(selectedLogDate);
+        document.getElementById('attendanceSection').style.display = "none";
+    }
+}
+
 function populateClassDropdown(acharyaName, dateStr) {
     const select = document.getElementById('classSelect'); if(!select) return; let htmlStr = '<option value="">-- कक्षां चिनोतु --</option>'; let submittedKeys = new Set();
     fetchedLogs.forEach(log => { if (log.normalizedDate === dateStr && log['आचार्यः (Acharya)'] === acharyaName && log['विषयः (Subject)'] !== "अनध्यायः") { submittedKeys.add(makeKey(log['आचार्यः (Acharya)'], log['गणः (Class/Gana)'], log['विषयः (Subject)'])); } });
@@ -2788,7 +2946,7 @@ function toggleLeaveMode() {
 }
 
 async function submitLesson() { 
-    const clsVal = document.getElementById('classSelect').value; const desc = document.getElementById('descriptionInput').value; const dateVal = document.getElementById('dateInput').value; const isLeave = document.getElementById('leaveCheckbox') ? document.getElementById('leaveCheckbox').checked : false; const applyAll = document.getElementById('applyAllCheckbox') ? document.getElementById('applyAllCheckbox').checked : false;
+    const clsVal = document.getElementById('classSelect').value; const desc = document.getElementById('descriptionInput').value; const dateVal = selectedLogDate; const isLeave = document.getElementById('leaveCheckbox') ? document.getElementById('leaveCheckbox').checked : false; const applyAll = document.getElementById('applyAllCheckbox') ? document.getElementById('applyAllCheckbox').checked : false;
     if(!clsVal) return alert("कृपया कक्षां चिनोतु!"); if(!desc.trim()) return alert(isLeave ? "कृपया कारणं लिखतु! (Please enter reason)" : "कृपया पाठस्य विवरणं लिखतु!"); 
     const clsData = JSON.parse(decodeURIComponent(clsVal)); let presentStudents = []; 
     if(!isLeave && clsData.gana !== "इतरकार्यम्") { document.querySelectorAll('.att-checkbox').forEach(cb => { if(cb.checked) presentStudents.push(cb.value); }); } 

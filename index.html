@@ -587,10 +587,23 @@
             </div>
             
             <!-- 10. DATA ENTRY FORM VIEW -->
-            <div id="entryFormSection" class="view-section" style="display:none;">
-                <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--secondary-accent); font-size: 1.6rem;"></span></h2>
-                
-                <div id="acharyaAvalokanamContainer" style="display:none; margin-bottom:20px; text-align:center; background: #F3E5F5; padding:15px; border-radius: 12px; border: 1px solid #CE93D8;">
+<div id="entryFormSection" class="view-section" style="display:none;">
+    <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--secondary-accent); font-size: 1.6rem;"></span></h2>
+    
+    <!-- DATE SELECTOR BAR -->
+    <div style="background: #FAFAFA; border: 1px solid var(--border-light); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="font-weight: 600; color: var(--text-dark); font-size: 1.05rem; white-space: nowrap;">📅 दिनाङ्कः:</span>
+            <button type="button" class="date-pill active" id="pillToday" onclick="setLogDate('today')" style="background: #FFFFFF; border: 2px solid #8B261D; color: #8B261D; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">अद्य (Today)</button>
+            <button type="button" class="date-pill" id="pillYesterday" onclick="setLogDate('yesterday')" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">ह्यः (Yesterday)</button>
+            <button type="button" class="date-pill" id="pillDayBefore" onclick="setLogDate('dayBefore')" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">परह्यः (Day Before)</button>
+            <label style="font-weight: 600; color: var(--text-dark); font-size: 0.95rem; margin-left: 10px; white-space: nowrap;">विशेष दिनाङ्कः:</label>
+            <input type="date" id="lessonLogDateInput" class="form-control" style="width: auto; padding: 8px 12px; font-size: 0.95rem; border: 2px solid var(--border-light); border-radius: 10px; cursor: pointer;" onchange="setLogDateFromInput()">
+        </div>
+        <div id="pastDateNotice" style="display: none; background: #FFF8E1; border: 1px solid #FBC02D; border-radius: 10px; padding: 10px 16px; color: #B76E00; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 10px;">📅 पूर्व-दिनाङ्कस्य पाठोल्लेखः — <span id="pastDateDisplay"></span></div>
+    </div>
+    
+    <div id="acharyaAvalokanamContainer" style="display:none; margin-bottom:20px; text-align:center; background: #F3E5F5; padding:15px; border-radius: 12px; border: 1px solid #CE93D8;">
                     <h4 style="color: #6A1B9A; margin-top: 0;">सत्रावलोकनम् (Periodical Evaluation)</h4>
                     <p style="font-size: 0.9rem; color: #4A235A;">प्रशासकेन अवलोकनं सक्रियकृतम् अस्ति। कृपया छात्र-मूल्याङ्कनं पूरयन्तु।</p>
                     <button class="btn-primary" style="background: #8E44AD; margin: 0;" onclick="openAvalokanamModal()">📝 अवलोकनं पूरयतु (Fill Evaluation)</button>
