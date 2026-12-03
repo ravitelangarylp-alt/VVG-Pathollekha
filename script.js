@@ -136,6 +136,7 @@ async function handleLogin(event) {
                 saveSession({ name: "Admin", role: 'admin', timestamp: Date.now() });
                 hideLoginGateway();
                 initializeApp();
+                document.getElementById('floatingAskAiBtn').style.display = 'block';
             } else {
                 alert("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
             }
@@ -161,6 +162,7 @@ async function handleLogin(event) {
                     saveSession({ name: matchedAcharya.Name, role: 'acharya', timestamp: Date.now() });
                     hideLoginGateway();
                     initializeApp();
+                    document.getElementById('floatingAskAiBtn').style.display = 'block';
                     // Show pending lessons popup after login for this acharya
                     checkAndShowPendingAcharyasPopup();
                 } else {
@@ -176,6 +178,7 @@ async function handleLogin(event) {
             saveSession({ name: username, role: 'parent', timestamp: Date.now() });
             hideLoginGateway();
             initializeApp();
+            document.getElementById('floatingAskAiBtn').style.display = 'block';
         }
     } catch (e) {
         console.error("Login error:", e);
@@ -360,6 +363,7 @@ let allSettingsArray = [];
 let hasShownPendingPopup = false;
 let isDataLoaded = false;
 let selectedLogDate = "";
+let selectedPradarshiniDate = "";
 // Acharya username map: lowercase username -> { sanskritName, password }
 let acharyaUsernameMap = {};
 // Raw acharyas data from Google Sheets for login verification
@@ -863,6 +867,27 @@ function showSection(sectionId) {
     });
     
     if (sectionId === 'pradarshini') {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        const todayStr = `${yyyy}-${mm}-${dd}`;
+        selectedPradarshiniDate = todayStr;
+        const dateInput = document.getElementById('pradarshiniDateInput');
+        if (dateInput) {
+            dateInput.value = selectedPradarshiniDate;
+            dateInput.setAttribute('max', selectedPradarshiniDate);
+            dateInput.onchange = onPradarshiniDateInputChange;
+        }
+        const btnPrev = document.getElementById('btnPradarshiniPrev');
+        const btnNext = document.getElementById('btnPradarshiniNext');
+        if (btnPrev) btnPrev.onclick = () => setPradarshiniDateOffset(-1);
+        if (btnNext) {
+            btnNext.onclick = () => setPradarshiniDateOffset(1);
+            btnNext.disabled = selectedPradarshiniDate === todayStr;
+            btnNext.style.opacity = btnNext.disabled ? '0.5' : '1';
+            btnNext.style.cursor = btnNext.disabled ? 'not-allowed' : 'pointer';
+        }
         generatePradarshiniBoard();
     } else if (sectionId === 'satraView') {
         // Legacy redirect to unified satravalokanam
@@ -2513,98 +2538,258 @@ function logout() {
 }
 
 // ----------------------------------------------------
-// 📊 ಪಾಠೋಲ್ಲೇಖ ಪ್ರದರ್ಶಿನಿ (PRADARSHINI BOARD GENERATOR)
+// 📊 पाठोल्लेख-प्रदर्शिनी (SLOT-WISE MATRIX BOARD)
 // ----------------------------------------------------
+
+// Helper: determine pradarshini cell state from a log entry
+function getPradarshiniCellState(log) {
+    if (!log) return { state: 'pending', label: '○', cssClass: 'cell-pending', iconTitle: 'शेषः (Pending)', desc: '', att: '' };
+    const desc = log['विवरणम् (Lesson Description)'] || '';
+    const att = log['उपस्थिताः (Present)'] || '';
+    const isPersonal = desc.includes('[अपाठ्यम् - वैयक्तिकम्]') || (desc.includes('[अपाठ्यम्]') && !desc.includes('सांस्थिकम्'));
+    const isInstitutional = desc.includes('[अपाठ्यम् - सांस्थिकम्]');
+    if (isInstitutional) {
+        return { state: 'institutional', label: '◆', cssClass: 'cell-institutional', iconTitle: 'सांस्थिकम् (Institutional Leave)', desc: desc, att: att };
+    }
+    if (isPersonal) {
+        return { state: 'personal', label: '✗', cssClass: 'cell-personal', iconTitle: 'वैयक्तिकम् (Personal Leave)', desc: desc, att: att };
+    }
+    return { state: 'logged', label: '✓', cssClass: 'cell-logged', iconTitle: 'पाठः कृतः (Taught)', desc: desc, att: att };
+}
+
 function generatePradarshiniBoard() {
-    let dateInput = document.getElementById('boardDate').value;
-    if (!dateInput) {
-        let today = new Date();
-        let yyyy = today.getFullYear();
-        let mm = String(today.getMonth() + 1).padStart(2, '0');
-        let dd = String(today.getDate()).padStart(2, '0');
-        dateInput = `${yyyy}-${mm}-${dd}`;
-        document.getElementById('boardDate').value = dateInput;
+    const dateStr = selectedPradarshiniDate || new Date().toISOString().split('T')[0];
+    const dateInputEl = document.getElementById('pradarshiniDateInput');
+    if (dateInputEl) {
+        dateInputEl.value = dateStr;
+        dateInputEl.setAttribute('max', dateStr);
     }
+    const dateDisplayEl = document.getElementById('pradarshiniDateDisplay');
+    if (dateDisplayEl) dateDisplayEl.textContent = getSanskritDayAndDate(dateStr);
 
-    let boardHtml = `<table style="width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 1rem; text-align: left;">
-                        <tr style="background-color: #E8F5E9; color: #1B5E20;">
-                            <th style="padding: 12px; border: 1px solid #ccc; width: 200px; text-align: center;">आचार्यः (Acharya)</th>
-                            <th style="padding: 12px; border: 1px solid #ccc;">पाठाः तथा दायित्वानि (Classes & Duties)</th>
-                        </tr>`;
-
-    for (let ach in acharyaPasswords) {
-        let classes = timetableData[ach] || [];
-        classes.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-        let dutyStr = settingsData['Duty_' + ach] || "";
-        let duties = dutyStr.split(',').map(d => d.trim()).filter(Boolean);
-        
-        let detailsHtml = `<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch;">`;
-        let hasItems = false;
-
-        classes.forEach(cls => {
-            if(cls.gana === "इतरकार्यम्") return;
-            hasItems = true;
-            let log = fetchedLogs.find(l => l.normalizedDate === dateInput && l['आचार्यः (Acharya)'] === ach && l['विषयः (Subject)'] === cls.subject);
-            
-            let timeStr = cls.time ? `<div style="font-size:0.8rem; color:#555; margin-bottom:5px;">🕒 ${cls.time}</div>` : '';
-            let titleStr = `<div style="font-size:1.05rem;">${cls.subject}</div><div style="font-size:0.9rem; margin-bottom:5px;">(${cls.gana})</div>`;
-
-            if (log) {
-                let attendance = log['उपस्थिताः (Present)'] || "";
-                let desc = log['विवरणम् (Lesson Description)'] || "";
-                
-                if (desc.includes("ರದ್ದು") || desc.includes("ತಗೊಂಡಿಲ್ಲ") || desc.includes("Cancelled") || attendance === "0" || attendance.includes("ರದ್ದಮ್")) {
-                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #E53935; background-color: #FFEBEE; color: #C62828; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                        ${timeStr}${titleStr}
-                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #E53935; padding-top:5px;">✗ न जातः</div>
-                    </div>`;
-                } else {
-                    detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #4CAF50; background-color: #E8F5E9; color: #1B5E20; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                        ${timeStr}${titleStr}
-                        <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #4CAF50; padding-top:5px;">✓ सम्पन्नम्</div>
-                    </div>`;
-                }
-            } else {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #FBC02D; background-color: #FFFDE7; color: #B76E00; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                    ${timeStr}${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #FBC02D; padding-top:5px;">— नास्ति</div>
-                </div>`;
-            }
-        });
-
-        duties.forEach(duty => {
-            hasItems = true;
-            let dutyLog = fetchedLogs.find(l => l.normalizedDate === dateInput && l['आचार्यः (Acharya)'] === ach && l['विषयः (Subject)'] === duty);
-            
-            let titleStr = `<div style="font-size:1.05rem;">${duty}</div><div style="font-size:0.9rem; margin-bottom:5px;">(दायित्वम्)</div>`;
-
-            if (dutyLog) {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px solid #4CAF50; background-color: #E8F5E9; color: #1B5E20; font-weight: bold; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                    ${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #4CAF50; padding-top:5px;">✓ सम्पन्नम्</div>
-                </div>`;
-            } else {
-                detailsHtml += `<div style="padding: 12px; border-radius: 8px; border: 1px dashed #FBC02D; background-color: #FFFDE7; color: #B76E00; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                    ${titleStr}
-                    <div style="font-size:0.85rem; margin-top:8px; border-top:1px dashed #FBC02D; padding-top:5px;">— नास्ति</div>
-                </div>`;
-            }
-        });
-
-        if (!hasItems) {
-            detailsHtml += `<div style="padding: 12px; color: #9E9E9E; font-style: italic;">अस्मिन् दिने पाठाः न सन्ति (No classes assigned)</div>`;
+    // Build log lookup: key = makeKey(acharya, gana, subject) -> log entry
+    const logMap = {};
+    fetchedLogs.forEach((log, idx) => {
+        if (log.normalizedDate === dateStr && log['विषयः (Subject)'] !== "अनध्यायः") {
+            const key = makeKey(log['आचार्यः (Acharya)'], log['गणः (Class/Gana)'], log['विषयः (Subject)']);
+            logMap[key] = { ...log, _idx: idx };
         }
-        
-        detailsHtml += `</div>`;
+    });
 
-        boardHtml += `<tr>
-                        <td style="padding: 15px; border: 1px solid #ccc; font-weight: bold; background-color: #FAFAFA; vertical-align: middle; font-size: 1.1rem; color: #1B5E20; text-align: center;">${ach}</td>
-                        <td style="padding: 15px; border: 1px solid #ccc; vertical-align: middle;">${detailsHtml}</td>
-                      </tr>`;
+    // Determine max regular class slots across all acharyas (minimum 4)
+    let maxSlots = 4;
+    const acharyaRows = [];
+    (acharyasData || []).forEach(a => {
+        if (!a.Name) return;
+        const matchedKey = Object.keys(timetableData || {}).find(k => String(k).trim() === a.Name) || a.Name;
+        const entries = timetableData[matchedKey] || [];
+        const regularClasses = entries.filter(c => c.gana && c.gana !== 'इतरकार्यम्');
+        const dayitvamClasses = entries.filter(c => c.gana && c.gana === 'इतरकार्यम्');
+        if (regularClasses.length > maxSlots) maxSlots = regularClasses.length;
+        acharyaRows.push({ name: a.Name, regularClasses, dayitvamClasses });
+    });
+
+    // Build slot headers: पाठः 1 .. पाठः N, दायित्वम्
+    const slotHeaders = [];
+    for (let i = 1; i <= maxSlots; i++) slotHeaders.push(`पाठः ${i}`);
+    slotHeaders.push('दायित्वम्');
+
+    let html = `<table class="pradarshini-matrix">
+        <thead>
+            <tr>
+                <th>आचार्यः (Acharya)</th>
+                ${slotHeaders.map(h => `<th>${h}</th>`).join('')}
+            </tr>
+        </thead>
+        <tbody>`;
+
+    acharyaRows.forEach(row => {
+        html += `<tr><td>${escapeHtml(row.name)}</td>`;
+
+        // Regular class slots: पाठः 1 .. पाठः N
+        for (let i = 0; i < maxSlots; i++) {
+            const cls = row.regularClasses[i];
+            if (cls) {
+                const key = makeKey(row.name, cls.gana, cls.subject);
+                const log = logMap[key];
+                const state = getPradarshiniCellState(log);
+
+                let slotChipCss = 'slot-chip';
+                if (state.state === 'logged') slotChipCss = 'slot-chip slot-chip-logged';
+                else if (state.state === 'personal') slotChipCss = 'slot-chip slot-chip-personal';
+                else if (state.state === 'institutional') slotChipCss = 'slot-chip slot-chip-institutional';
+                else slotChipCss = 'slot-chip slot-chip-pending';
+
+                const cellHtml = `<div class="${slotChipCss}">${state.label} <span class="slot-subject">${escapeHtml(cls.subject)}</span><span class="slot-gana">· ${escapeHtml(cls.gana)}</span></div>`;
+
+                const dataAttrs = state.state !== 'pending' ? `data-log-idx="${log._idx}" data-ach="${escapeHtml(row.name)}" data-date="${escapeHtml(dateStr)}" data-gana="${escapeHtml(cls.gana)}" data-subj="${escapeHtml(cls.subject)}" data-desc="${escapeHtml(state.desc)}" data-att="${escapeHtml(state.att)}" data-state="${state.state}"` : '';
+                html += `<td class="${state.cssClass}" ${dataAttrs} onclick="handlePradarshiniCellClick(this)">${cellHtml}</td>`;
+            } else {
+                html += `<td class="cell-empty">—</td>`;
+            }
+        }
+
+        // दायित्वम् column
+        const duty = row.dayitvamClasses[0];
+        if (duty) {
+            const key = makeKey(row.name, duty.gana, duty.subject);
+            const log = logMap[key];
+            const state = getPradarshiniCellState(log);
+            let slotChipCss = 'slot-chip';
+            if (state.state === 'logged') slotChipCss = 'slot-chip slot-chip-logged';
+            else if (state.state === 'personal') slotChipCss = 'slot-chip slot-chip-personal';
+            else if (state.state === 'institutional') slotChipCss = 'slot-chip slot-chip-institutional';
+            else slotChipCss = 'slot-chip slot-chip-pending';
+
+            const cellHtml = `<div class="${slotChipCss}">${state.label} <span class="slot-subject">${escapeHtml(duty.subject)}</span><span class="slot-gana">· ${escapeHtml(duty.gana)}</span></div>`;
+
+            const dataAttrs = state.state !== 'pending' ? `data-log-idx="${log._idx}" data-ach="${escapeHtml(row.name)}" data-date="${escapeHtml(dateStr)}" data-gana="${escapeHtml(duty.gana)}" data-subj="${escapeHtml(duty.subject)}" data-desc="${escapeHtml(state.desc)}" data-att="${escapeHtml(state.att)}" data-state="${state.state}"` : '';
+            html += `<td class="${state.cssClass}" ${dataAttrs} onclick="handlePradarshiniCellClick(this)">${cellHtml}</td>`;
+        } else {
+            html += `<td class="cell-empty">—</td>`;
+        }
+
+        html += `</tr>`;
+    });
+
+    html += `</tbody></table>`;
+    document.getElementById('pradarshiniBoardContainer').innerHTML = html;
+
+    // Attach hover listeners for tooltip
+    attachPradarshiniHover();
+}
+
+function attachPradarshiniHover() {
+    const tooltip = document.getElementById('lessonHoverTooltip');
+    if (!tooltip) return;
+    document.querySelectorAll('#pradarshiniBoardContainer td[data-log-idx]').forEach(cell => {
+        cell.addEventListener('mouseenter', (e) => {
+            const desc = cell.getAttribute('data-desc') || '';
+            const ach = cell.getAttribute('data-ach') || '';
+            const subj = cell.getAttribute('data-subj') || '';
+            const gana = cell.getAttribute('data-gana') || '';
+            const time = cell.getAttribute('data-time') || '';
+            const date = cell.getAttribute('data-date') || '';
+            const att = cell.getAttribute('data-att') || '';
+            tooltip.innerHTML = `
+                <strong>${escapeHtml(subj)} · ${escapeHtml(gana)}</strong>
+                <div style="font-size:0.78rem; margin-top:6px; color:#444;">${escapeHtml(ach)} · ${escapeHtml(time)} · ${escapeHtml(date)}</div>
+                <div style="font-size:0.8rem; margin-top:6px; color:#666;">${escapeHtml(desc).slice(0, 150)}${desc.length > 150 ? '…' : ''}</div>
+                <div class="tooltip-hint">क्लिक् कुरुत — पूर्ण विवरणम् एवं उपस्थितिः</div>
+            `;
+            const x = e.clientX + 12;
+            const y = e.clientY + 12;
+            tooltip.style.left = `${Math.min(x, window.innerWidth - 300)}px`;
+            tooltip.style.top = `${Math.min(y, window.innerHeight - 160)}px`;
+            tooltip.style.display = 'block';
+        });
+        cell.addEventListener('mouseleave', () => {
+            tooltip.style.display = 'none';
+        });
+    });
+}
+
+function handlePradarshiniCellClick(cell) {
+    const logIdx = cell.getAttribute('data-log-idx');
+    if (logIdx === null || logIdx === undefined) return;
+    const idx = parseInt(logIdx, 10);
+    const log = fetchedLogs[idx];
+    if (!log) return;
+    showPradarshiniDetailModal(log);
+}
+
+function showPradarshiniDetailModal(log) {
+    const modal = document.getElementById('lessonDetailModal');
+    if (!modal) return;
+    const ach = log['आचार्यः (Acharya)'] || '—';
+    const date = log.normalizedDate || '—';
+    const time = log['समयः (Time)'] || log['Time'] || '—';
+    const gana = log['गणः (Class/Gana)'] || '—';
+    const subj = log['विषयः (Subject)'] || '—';
+    const desc = log['विवरणम् (Lesson Description)'] || '—';
+    const att = log['उपस्थिताः (Present)'] || '';
+
+    document.getElementById('lessonDetailModal').querySelector('h3').textContent = 'पाठ-विवरणम् (Lesson Detail)';
+
+    const detailHtml = `
+        <button class="modal-close-btn" onclick="closePradarshiniDetailModal()">✕</button>
+        <div class="detail-row"><span class="label">आचार्यः (Acharya)</span><span class="value">${escapeHtml(ach)}</span></div>
+        <div class="detail-row"><span class="label">दिनाङ्कः (Date)</span><span class="value">${escapeHtml(date)}</span></div>
+        <div class="detail-row"><span class="label">समयः (Time)</span><span class="value">${escapeHtml(time)}</span></div>
+        <div class="detail-row"><span class="label">गणः (Gana)</span><span class="value">${escapeHtml(gana)}</span></div>
+        <div class="detail-row"><span class="label">विषयः (Subject)</span><span class="value">${escapeHtml(subj)}</span></div>
+        <div class="detail-row"><span class="label">पाठ-विवरणम् (Description)</span><span class="value detail-full-desc">${escapeHtml(desc)}</span></div>
+        <div class="detail-row attendance-row"><span class="label">उपस्थिति-विवरणम् (Attendance)</span><span class="value">${att ? escapeHtml(att) : 'सर्वैः उपस्थिताः (100% Present)'}</span></div>
+        <button class="btn-close-modal" onclick="closePradarshiniDetailModal()">पिदधातु (Close)</button>
+    `;
+    modal.querySelector('.modal-content').innerHTML = detailHtml;
+    modal.style.display = 'flex';
+}
+
+function closePradarshiniDetailModal() {
+    const modal = document.getElementById('lessonDetailModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+// Day navigation
+function setPradarshiniDateOffset(days) {
+    const d = new Date(selectedPradarshiniDate + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    selectedPradarshiniDate = `${yyyy}-${mm}-${dd}`;
+    generatePradarshiniBoard();
+    updatePradarshiniNextBtn();
+}
+
+function setPradarshiniToday() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    selectedPradarshiniDate = `${yyyy}-${mm}-${dd}`;
+    generatePradarshiniBoard();
+    updatePradarshiniNextBtn();
+}
+
+function onPradarshiniDateInputChange() {
+    const el = document.getElementById('pradarshiniDateInput');
+    if (!el || !el.value) return;
+    selectedPradarshiniDate = el.value;
+    generatePradarshiniBoard();
+    updatePradarshiniNextBtn();
+}
+
+function updatePradarshiniNextBtn() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${yyyy}-${mm}-${dd}`;
+    const btnNext = document.getElementById('btnPradarshiniNext');
+    if (!btnNext) return;
+    const isToday = selectedPradarshiniDate === todayStr;
+    btnNext.disabled = isToday;
+    btnNext.style.opacity = isToday ? '0.5' : '1';
+    btnNext.style.cursor = isToday ? 'not-allowed' : 'pointer';
+    const dateInput = document.getElementById('pradarshiniDateInput');
+    if (dateInput) {
+        dateInput.value = selectedPradarshiniDate;
+        dateInput.setAttribute('max', todayStr);
     }
-
-    boardHtml += `</table>`;
-    document.getElementById('pradarshiniBoardContainer').innerHTML = boardHtml;
+    const dateDisplayEl = document.getElementById('pradarshiniDateDisplay');
+    if (dateDisplayEl) dateDisplayEl.textContent = getSanskritDayAndDate(selectedPradarshiniDate);
 }
 
 // ----------------------------------------------------
@@ -2622,7 +2807,9 @@ function getTimetableData(targetDateStr) {
         }
     });
 
-    const times = ["06:30–07:55", "08:30–09:25", "11:00–11:55", "01:30–02:25", "02:30–03:25", "03:30–04:25", "06:30–07:25"]; const ganas = ["तपः", "तेजः", "ओजः", "वर्चः", "प्रेयः", "श्रेयः", "भ्राजः", "यशः"]; const tableGrid = {}; ganas.forEach(g => tableGrid[g] = {});
+    const times = ["06:30–07:55", "08:30–09:25", "11:00–11:55", "01:30–02:25", "02:30–03:25", "03:30–04:25", "06:30–07:25"];
+    const ganas = ["तपः", "तेजः", "ओजः", "वर्चः", "प्रेयः", "श्रेयः", "भ्राजः", "यशः"];
+    const tableGrid = {}; ganas.forEach(g => tableGrid[g] = {});
     
     for (const [ach, classes] of Object.entries(timetableData)) {
         classes.forEach(cls => {
@@ -2632,34 +2819,48 @@ function getTimetableData(targetDateStr) {
         });
     }
 
-    let html = `<div class="table-wrapper"><table><thead><tr><th>गणः</th>`; times.forEach(t => html += `<th>${t}</th>`); html += `</tr></thead><tbody>`;
+    let html = `<div class="table-wrapper gana-table-wrapper">
+        <div id="ganaLegendBar" style="display: flex; align-items: center; gap: 16px; font-size: 0.85rem; flex-wrap: wrap; padding: 12px 16px; background: #FFFDF9; border-bottom: 1px solid var(--border-light); margin-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#F0F7F0;border:1px solid #2E7D32;"></span><strong style="color:#1B5E20;">✓ पाठः कृतः</strong></div>
+            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFEFEF;border:1px solid #B71C1C;"></span><strong style="color:#B71C1C;">✗ वैयक्तिकम्</strong></div>
+            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFF3E0;border:1px solid #E65100;"></span><strong style="color:#E65100;">◆ सांस्थिकम्</strong></div>
+            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFFFFF;border:1px solid var(--border-light);"></span><strong style="color:#6C757D;">○ शेषः</strong></div>
+        </div>
+        <table class="gana-matrix"><thead><tr><th style="background:#7A1C1C; color:#FFD700;">गणः</th>`;
+    times.forEach(t => html += `<th style="background:#7A1C1C; color:#FFFFFF;">${t}</th>`);
+    html += `</tr></thead><tbody>`;
     
     ganas.forEach(gana => {
-        html += `<tr><th>${gana}</th>`;
+        html += `<tr><th style="background:#FDF8F1; color:#7A1C1C; font-weight:700; border-right:2px solid #7A1C1C;">${gana}</th>`;
         times.forEach(time => {
             const classes = tableGrid[gana][time];
-            if(!classes || classes.length === 0) { html += `<td></td>`; }
+            if(!classes || classes.length === 0) { html += `<td class="gana-cell-empty">—</td>`; }
             else {
-                html += classes.length === 1 ? `<td>` : `<td style="padding:0;"><div class="split-cell">`;
+                let subBlocks = '';
                 classes.forEach((cls, idx) => {
-                    const vClass = cls.vib === 'सामान्य' ? 'samanya' : (cls.vib === 'वेदान्त' ? 'vedanta' : 'vyakarana'); 
-                    const btmBorder = (classes.length > 1 && idx === 0) ? 'split-top' : ''; 
                     const key = makeKey(cls.ach, cls.originalGana, cls.sub);
-                    
-if(yMap[key]) { 
-                        let isCancelled = (yMap[key].att || "").includes('रद्दम्');
-                        let cellStyle = isCancelled 
-                            ? `background-color:#FFEBEE; border:2px solid #E53935; color:#C62828; cursor:pointer; height:100%; padding:5px;` 
-                            : `background-color:#E8F5E9; border:2px solid #4CAF50; color:#1B5E20; cursor:pointer; height:100%; padding:5px;`;
-                        let txtClass = isCancelled ? `` : vClass;
-                        let achStyle = isCancelled ? `color:#C62828; font-weight:bold;` : `color:#1B5E20; font-weight:bold;`;
-
-                        html += `<div class="${btmBorder} cell-submitted ${txtClass}" style="${cellStyle}" onclick="showDescModal('${cls.sub}', '${escapeQuotes(yMap[key].desc)}', '${escapeQuotes(yMap[key].att)}')"><div class="tooltip-text">${yMap[key].desc}</div>${cls.sub} <span class="acharya-name" style="${achStyle}">${cls.ach}</span></div>`; 
-                    } else { 
-                        html += `<div class="${btmBorder} cell-unsubmitted ${vClass}" style="background-color:#FFFDE7; border:2px solid #FBC02D; color:#B76E00; padding:5px; height:100%;">${cls.sub} <span class="acharya-name" style="color:#B76E00; font-weight:bold;">${cls.ach}</span></div>`; 
+                    const log = yMap[key];
+                    let state = 'pending'; let label = '○';
+                    let bg = '#FFFFFF'; let leftBorder = '4px solid #E2E0DC'; let color = '#6C757D';
+                    let desc = ''; let att = '';
+                    if (log) {
+                        desc = log.desc || ''; att = log.att || '';
+                        const isPersonal = desc.includes('[अपाठ्यम् - वैयक्तिकम्]') || (desc.includes('[अपाठ्यम्]') && !desc.includes('सांस्थिकम्'));
+                        const isInstitutional = desc.includes('[अपाठ्यम् - सांस्थिकम्]');
+                        if (isInstitutional) {
+                            state = 'institutional'; label = '◆'; bg = '#FFF3E0'; leftBorder = '4px solid #E65100'; color = '#E65100';
+                        } else if (isPersonal) {
+                            state = 'personal'; label = '✗'; bg = '#FFEFEF'; leftBorder = '4px solid #B71C1C'; color = '#B71C1C';
+                        } else {
+                            state = 'logged'; label = '✓'; bg = '#F0F7F0'; leftBorder = '4px solid #2E7D32'; color = '#1B5E20';
+                        }
                     }
-                }); 
-                html += classes.length === 1 ? `</td>` : `</div></td>`;
+                    const divider = idx > 0 ? `<div class="gana-sub-divider"></div>` : '';
+                    const escSub = escapeHtml(cls.sub); const escAch = escapeHtml(cls.ach);
+                    const escDesc = escapeQuotes(desc); const escAtt = escapeQuotes(att);
+                    subBlocks += `${divider}<div class="gana-sub-block" style="background:${bg}; border-left:${leftBorder}; color:${color};" onclick="showDescModal('${escSub}', '${escDesc}', '${escAtt}')"><div class="gana-cell-line1">${label} <span style="font-weight:700;">${escSub}</span></div><div class="gana-cell-line2">${escAch}</div></div>`;
+                });
+                html += `<td class="gana-cell">${subBlocks}</td>`;
             }
         }); html += `</tr>`;
     }); html += `</tbody></table></div>`; 
@@ -2710,7 +2911,14 @@ function getExpectedStudents(ganaStr, subject, vibhaga, acharya) {
 
 function checkFormHolidayState() { const dateInput = document.getElementById('dateInput'); if(!dateInput) return; const dateVal = dateInput.value; const isHolDeclared = fetchedLogs.some(log => log.normalizedDate === dateVal && log['विषयः (Subject)'] === "अनध्यायः"); const isCMSHoliday = holidaysData.some(h => h.normalizedDate === dateVal); const banner = document.getElementById('holidayBannerForm'); const submitBtn = document.getElementById('submitBtn'); if(!banner || !submitBtn) return; if((isHolDeclared || isCMSHoliday) && !isAdmin) { banner.style.display = "block"; banner.innerText = "अद्य अनध्यायः / विशेषकार्यक्रमः अस्ति। पाठोल्लेखः न शक्यते। (Holiday Declared)"; submitBtn.disabled = true; } else { banner.style.display = "none"; submitBtn.disabled = false; } }
 
-function toggleCheck(id) { const cb = document.getElementById(id); if(cb) cb.checked = !cb.checked; }
+function toggleCheck(id) { 
+    const cb = document.getElementById(id); 
+    if(cb) { 
+        cb.checked = !cb.checked; 
+        const row = cb.closest('.student-checkbox'); 
+        if(row) row.classList.toggle('present', cb.checked); 
+    } 
+}
 
 // --- FORM HANDLING (WITH LEAVE & EDIT LOGIC) ---
 function switchEntryTab(tab) {
@@ -2740,11 +2948,10 @@ function initDateSelector() {
     const todayStr = `${yyyy}-${mm}-${dd}`;
     selectedLogDate = todayStr;
 
-    const dateInput = document.getElementById('lessonLogDateInput');
-    if (dateInput) {
-        dateInput.value = todayStr;
-        dateInput.setAttribute('max', todayStr);
-    }
+    // Sync the form's dateInput (read-only/display-only)
+    const formDateInput = document.getElementById('dateInput');
+    if (formDateInput) formDateInput.value = selectedLogDate;
+
     updateDateSelectorUI();
 }
 
@@ -2756,16 +2963,12 @@ function setLogDate(mode) {
 
     let target = new Date(today);
     if (mode === 'yesterday') target.setDate(today.getDate() - 1);
-    else if (mode === 'dayBefore') target.setDate(today.getDate() - 2);
     else target = today;
 
     const ty = target.getFullYear();
     const tmm = String(target.getMonth() + 1).padStart(2, '0');
     const tdd = String(target.getDate()).padStart(2, '0');
     selectedLogDate = `${ty}-${tmm}-${tdd}`;
-
-    const dateInput = document.getElementById('lessonLogDateInput');
-    if (dateInput) dateInput.value = selectedLogDate;
 
     // Also sync the form's dateInput
     const formDateInput = document.getElementById('dateInput');
@@ -2776,27 +2979,8 @@ function setLogDate(mode) {
 }
 
 function setLogDateFromInput() {
-    const dateInput = document.getElementById('lessonLogDateInput');
-    if (!dateInput || !dateInput.value) return;
-    selectedLogDate = dateInput.value;
-
-    // Remove active state from all pills
-    ['pillToday','pillYesterday','pillDayBefore'].forEach(id => {
-        const btn = document.getElementById(id);
-        if (btn) {
-            btn.classList.remove('active');
-            btn.style.borderColor = 'var(--border-light)';
-            btn.style.color = '#2C1414';
-            btn.style.background = '#FFFFFF';
-        }
-    });
-
-    // Sync form dateInput
-    const formDateInput = document.getElementById('dateInput');
-    if (formDateInput) formDateInput.value = selectedLogDate;
-
-    updateDateSelectorUI();
-    reRenderEntryFormForDate();
+    // Kept for backward compatibility; manual date picker removed.
+    // Date is now restricted to Today / Yesterday only.
 }
 
 function updateDateSelectorUI() {
@@ -2808,11 +2992,10 @@ function updateDateSelectorUI() {
 
     const isToday = selectedLogDate === todayStr;
 
-    // Update pill states
+    // Update pill states (only Today / Yesterday now)
     const pillMap = {
         'today': 'pillToday',
-        'yesterday': 'pillYesterday',
-        'dayBefore': 'pillDayBefore'
+        'yesterday': 'pillYesterday'
     };
 
     // Determine which pill matches (if any)
@@ -2822,11 +3005,6 @@ function updateDateSelectorUI() {
         const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
         const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`;
         if (selectedLogDate === yStr) activeMode = 'yesterday';
-        else {
-            const dayBefore = new Date(today); dayBefore.setDate(today.getDate() - 2);
-            const dbStr = `${dayBefore.getFullYear()}-${String(dayBefore.getMonth()+1).padStart(2,'0')}-${String(dayBefore.getDate()).padStart(2,'0')}`;
-            if (selectedLogDate === dbStr) activeMode = 'dayBefore';
-        }
     }
 
     Object.entries(pillMap).forEach(([mode, id]) => {
@@ -2845,7 +3023,7 @@ function updateDateSelectorUI() {
         }
     });
 
-    // Toggle warning banner
+    // Toggle warning banner (visible when Yesterday selected)
     const notice = document.getElementById('pastDateNotice');
     const display = document.getElementById('pastDateDisplay');
     if (notice && display) {
@@ -2936,17 +3114,31 @@ function handleClassSelection() {
     
     let existingAtt = ""; if(clsData.rowIdx) { let logEntry = fetchedLogs.find(l => l.rowIdx === clsData.rowIdx); if(logEntry) existingAtt = logEntry['उपस्थिताः (Present)'] || ""; }
     let html = `<div class="attendance-grid">`; 
-    filteredStudents.forEach(student => { let isChecked = clsData.rowIdx ? existingAtt.includes(student.name) : false; let checkedStr = isChecked ? "checked" : ""; html += `<div class="student-checkbox" onclick="toggleCheck('chk_${student.name}')"><input type="checkbox" id="chk_${student.name}" value="${student.name}" class="att-checkbox" onclick="event.stopPropagation()" ${checkedStr}><label for="chk_${student.name}" onclick="event.stopPropagation()">${student.name}</label></div>`; }); 
-    html += `</div>`; attContainer.innerHTML = html; 
+    filteredStudents.forEach(student => { 
+        let isChecked = clsData.rowIdx ? existingAtt.includes(student.name) : true; 
+        let checkedStr = isChecked ? "checked" : ""; 
+        let checkedCls = isChecked ? "present" : ""; 
+        html += `<div class="student-checkbox ${checkedCls}" onclick="toggleCheck('chk_${student.name}')"><input type="checkbox" id="chk_${student.name}" value="${student.name}" class="att-checkbox" onclick="event.stopPropagation()" ${checkedStr}><label for="chk_${student.name}" onclick="event.stopPropagation()">${student.name}</label></div>`; 
+    }); 
+    html += `</div>`; attContainer.innerHTML = html;
 }
 
 function toggleLeaveMode() {
-    const leaveCb = document.getElementById('leaveCheckbox'); const isLeave = leaveCb ? leaveCb.checked : false; const attSection = document.getElementById('attendanceSection'); const descLabel = document.getElementById('descLabel'); const applyAllDiv = document.getElementById('applyAllDiv');
-    if(isLeave) { if(attSection) attSection.style.display = "none"; if(descLabel) descLabel.innerText = "किं कारणम्? (Reason for Leave/Cancellation)"; if(applyAllDiv) applyAllDiv.style.opacity = "1"; } else { const clsVal = document.getElementById('classSelect').value; if(clsVal && attSection) { const clsData = JSON.parse(decodeURIComponent(clsVal)); if(clsData.gana !== "इतरकार्यम्") attSection.style.display = "block"; } if(descLabel) descLabel.innerText = "पाठस्य विवरणम् (Lesson Description)"; if(applyAllDiv) applyAllDiv.style.opacity = "0.4"; if(document.getElementById('applyAllCheckbox')) document.getElementById('applyAllCheckbox').checked = false; }
+    const leaveCb = document.getElementById('leaveCheckbox'); const isLeave = leaveCb ? leaveCb.checked : false; const attSection = document.getElementById('attendanceSection'); const descLabel = document.getElementById('descLabel'); const applyAllDiv = document.getElementById('applyAllDiv'); const leaveReasonRadios = document.getElementById('leaveReasonRadios');
+    if(isLeave) { if(attSection) attSection.style.display = "none"; if(descLabel) descLabel.innerText = "किं कारणम्? (Reason for Leave/Cancellation)"; if(applyAllDiv) applyAllDiv.style.opacity = "1"; if(leaveReasonRadios) leaveReasonRadios.style.display = "block"; } else { const clsVal = document.getElementById('classSelect').value; if(clsVal && attSection) { const clsData = JSON.parse(decodeURIComponent(clsVal)); if(clsData.gana !== "इतरकार्यम्") attSection.style.display = "block"; } if(descLabel) descLabel.innerText = "पाठस्य विवरणम् (Lesson Description)"; if(applyAllDiv) applyAllDiv.style.opacity = "0.4"; if(document.getElementById('applyAllCheckbox')) document.getElementById('applyAllCheckbox').checked = false; if(leaveReasonRadios) leaveReasonRadios.style.display = "none"; }
 }
 
 async function submitLesson() { 
     const clsVal = document.getElementById('classSelect').value; const desc = document.getElementById('descriptionInput').value; const dateVal = selectedLogDate; const isLeave = document.getElementById('leaveCheckbox') ? document.getElementById('leaveCheckbox').checked : false; const applyAll = document.getElementById('applyAllCheckbox') ? document.getElementById('applyAllCheckbox').checked : false;
+    // Determine अपाठ्यम् reason tag
+    let leaveReasonTag = '';
+    if (isLeave) {
+        const reasonRadio = document.querySelector('input[name="leaveReason"]:checked');
+        if (reasonRadio) {
+            if (reasonRadio.value === 'PERSONAL') leaveReasonTag = '[अपाठ्यम् - वैयक्तिकम्] ';
+            else if (reasonRadio.value === 'INSTITUTIONAL') leaveReasonTag = '[अपाठ्यम् - सांस्थिकम्] ';
+        }
+    }
     if(!clsVal) return alert("कृपया कक्षां चिनोतु!"); if(!desc.trim()) return alert(isLeave ? "कृपया कारणं लिखतु! (Please enter reason)" : "कृपया पाठस्य विवरणं लिखतु!"); 
     const clsData = JSON.parse(decodeURIComponent(clsVal)); let presentStudents = []; 
     if(!isLeave && clsData.gana !== "इतरकार्यम्") { document.querySelectorAll('.att-checkbox').forEach(cb => { if(cb.checked) presentStudents.push(cb.value); }); } 
@@ -2954,15 +3146,15 @@ async function submitLesson() {
     const btn = document.getElementById('submitBtn'); const origText = btn.innerText; btn.innerText = "समर्प्यते..."; btn.disabled = true; 
 
     if(clsData.rowIdx) {
-        const formData = new URLSearchParams(); formData.append('action', 'updateLog'); formData.append('rowIdx', clsData.rowIdx); formData.append('description', desc); formData.append('attendance', attendanceStr); 
+        const formData = new URLSearchParams(); formData.append('action', 'updateLog'); formData.append('rowIdx', clsData.rowIdx); formData.append('description', leaveReasonTag + desc); formData.append('attendance', attendanceStr); 
         try { await fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: formData }); alert("सफलम्! (Update Success)"); finishSubmit(btn, origText); } catch(e) { alert("दोषः जातः!"); btn.innerText = origText; btn.disabled = false; }
     } else if(isLeave && applyAll) {
         let pendingClasses = [];
         (timetableData[currentLoggedIn] || []).forEach(c => { if(c.gana !== "इतरकार्यम्") { let isSub = fetchedLogs.some(l => l.normalizedDate === dateVal && l['आचार्यः (Acharya)'] === currentLoggedIn && makeKey(currentLoggedIn, l['गणः (Class/Gana)'], l['विषयः (Subject)']) === makeKey(currentLoggedIn, c.gana, c.subject)); if(!isSub) pendingClasses.push(c); } });
-        let promises = pendingClasses.map(c => { const fd = new URLSearchParams(); fd.append('action', 'addLog'); fd.append('date', dateVal); fd.append('acharya', currentLoggedIn); fd.append('gana', c.gana); fd.append('time', c.time); fd.append('subject', c.subject); fd.append('description', "[रद्दम्] " + desc); fd.append('attendance', attendanceStr); return fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: fd }); });
+        let promises = pendingClasses.map(c => { const fd = new URLSearchParams(); fd.append('action', 'addLog'); fd.append('date', dateVal); fd.append('acharya', currentLoggedIn); fd.append('gana', c.gana); fd.append('time', c.time); fd.append('subject', c.subject); fd.append('description', leaveReasonTag + desc); fd.append('attendance', attendanceStr); return fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: fd }); });
         try { await Promise.all(promises); alert("सफलम्! सर्वाभ्यः कक्षाभ्यः कारणं योजितम्। (Applied to all classes)"); finishSubmit(btn, origText); } catch(e) { alert("दोषः जातः!"); btn.innerText = origText; btn.disabled = false; }
     } else {
-        const descFinal = isLeave ? "[रद्दम्] " + desc : desc; const fd = new URLSearchParams(); fd.append('action', 'addLog'); fd.append('date', dateVal); fd.append('acharya', clsData.acharya); fd.append('gana', clsData.gana); fd.append('time', clsData.time); fd.append('subject', clsData.subject); fd.append('description', descFinal); fd.append('attendance', attendanceStr);
+        const descFinal = isLeave ? leaveReasonTag + desc : desc; const fd = new URLSearchParams(); fd.append('action', 'addLog'); fd.append('date', dateVal); fd.append('acharya', clsData.acharya); fd.append('gana', clsData.gana); fd.append('time', clsData.time); fd.append('subject', clsData.subject); fd.append('description', descFinal); fd.append('attendance', attendanceStr);
         try { await fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: fd }); alert("सफलम्! (Success)"); finishSubmit(btn, origText); } catch(e) { alert("दोषः जातः!"); btn.innerText = origText; btn.disabled = false; }
     }
 }
@@ -3294,6 +3486,37 @@ function askGeminiAI() {
         chatBox.scrollTop = chatBox.scrollHeight; sendBtn.disabled = false; inputEl.disabled = false; inputEl.focus();
     }).catch(err => {
         document.getElementById(loadingId).remove(); chatBox.innerHTML += `<div class="ai-msg" style="background:#FFEBEE; color:#C62828;">❌ Network Error: Could not connect to AI.</div>`; chatBox.scrollTop = chatBox.scrollHeight; sendBtn.disabled = false; inputEl.disabled = false;
+    });
+}
+
+function toggleFloatingAskAi() {
+    const btn = document.getElementById('floatingAskAiBtn');
+    const popup = document.getElementById('floatingAskAiPopup');
+    const isHidden = popup.style.display === 'none';
+    popup.style.display = isHidden ? 'flex' : 'none';
+    if (isHidden) {
+        const input = document.getElementById('floatingAskAiInput');
+        if (input) input.focus();
+    }
+}
+
+function floatingAskAiSend() {
+    const inputEl = document.getElementById('floatingAskAiInput');
+    const prompt = inputEl.value.trim(); if(!prompt) return;
+    const chatBox = document.getElementById('floatingAskAiHistory');
+    const sendBtn = document.querySelector('.floating-ask-ai-send');
+    chatBox.innerHTML += `<div class="floating-user-msg">👤 ${escapeQuotes(prompt)}</div>`; inputEl.value = "";
+    const loadingId = "load_" + Date.now(); chatBox.innerHTML += `<div class="floating-ai-msg loading-msg" id="${loadingId}">🤖 चिन्तयन् अस्ति... (Thinking...)</div>`; chatBox.scrollTop = chatBox.scrollHeight;
+    sendBtn.disabled = true; inputEl.disabled = true;
+    const formData = new URLSearchParams(); formData.append('action', 'askGemini'); formData.append('prompt', prompt);
+    fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: formData })
+    .then(res => res.json())
+    .then(data => {
+        document.getElementById(loadingId).remove();
+        if(data.status === "success") { let ans = data.answer.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\*(.*?)\*/g, '<i>$1</i>').replace(/\n/g, '<br>'); chatBox.innerHTML += `<div class="floating-ai-msg">🤖 ${ans}</div>`; } else { chatBox.innerHTML += `<div class="floating-ai-msg" style="background:#FFEBEE; color:#C62828;">❌ Error: ${data.message}</div>`; }
+        chatBox.scrollTop = chatBox.scrollHeight; sendBtn.disabled = false; inputEl.disabled = false; inputEl.focus();
+    }).catch(err => {
+        document.getElementById(loadingId).remove(); chatBox.innerHTML += `<div class="floating-ai-msg" style="background:#FFEBEE; color:#C62828;">❌ Network Error: Could not connect to AI.</div>`; chatBox.scrollTop = chatBox.scrollHeight; sendBtn.disabled = false; inputEl.disabled = false;
     });
 }
 
@@ -3882,15 +4105,18 @@ function downloadPareeksheGroupPDF(vedapatha, examinerNum) {
 }
 
 window.downloadPradarshiniPDF = function() {
+    const dateInput = selectedPradarshiniDate || new Date().toISOString().split('T')[0];
     const btn = document.getElementById('btnDownloadBoardPDF');
-    const dateInput = document.getElementById('boardDate').value;
+    if (btn) {
+        const originalText = btn.innerText;
+        btn.innerText = "⏳ Generating...";
+        btn.disabled = true;
+    }
     if (!dateInput) {
         alert("कृपया दिनाङ्कं चिनोतु! (Please select a date)");
+        if (btn) { btn.innerText = originalText; btn.disabled = false; }
         return;
     }
-    const originalText = btn.innerText;
-    btn.innerText = "⏳ Generating...";
-    btn.disabled = true;
 
     const sanskritDate = getSanskritDayAndDate(dateInput);
     const reportDiv = document.createElement('div');

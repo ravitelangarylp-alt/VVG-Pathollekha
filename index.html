@@ -6,7 +6,7 @@
     <title>पाठोल्लेखः - वेदविज्ञानगुरुकुलम्</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Laila:wght@400;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Tiro+Devanagari+Sanskrit:ital@0;1&family=Yatra+One&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;600;700&family=Inknut+Antiqua:wght@600;700&family=Laila:wght@500;600;700&family=Tiro+Devanagari+Sanskrit:ital@0;1&display=swap" rel="stylesheet">
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -303,18 +303,36 @@
                 </div>
             </div>
             
-            <!-- 2. PRADARSHINI BOARD VIEW -->
+            <!-- 2. PRADARSHINI BOARD VIEW (Slot-Wise Matrix) -->
             <div id="pradarshini" class="view-section" style="display: none;">
                 <div class="card">
-                    <h2 class="card-title">📊 पाठोल्लेख-प्रदर्शिनी</h2>
+                    <h2 class="card-title">📊 पाठोल्लेख-प्रदर्शिनी (Lesson Log Dashboard)</h2>
                     
-                    <div style="text-align: center; margin: 20px 0; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; align-items: center;">
-                        <label for="boardDate" style="font-weight: 600; font-size: 1.1rem; color: var(--text-dark);">📅 दिनाङ्कं चिनोतु:</label>
-                        <input type="date" id="boardDate" class="form-control" style="width: auto; display: inline-block; padding: 10px; font-size: 1rem;">
-                        <button id="btnDownloadBoardPDF" class="btn-primary" style="background: var(--primary-brand); padding: 10px 20px; font-size: 0.95rem;" onclick="downloadPradarshiniPDF()">📥 PDF डाउनलोड्</button>
+                    <!-- DAY-BY-DAY NAVIGATION BAR -->
+                    <div id="pradarshiniNavBar" style="background: #FAFAFA; border: 1px solid var(--border-light); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 14px;">
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" id="btnPradarshiniPrev" class="btn-primary btn-secondary" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;">◀ पूर्वदिनम्</button>
+                            
+                            <span style="font-weight: 700; color: var(--primary-brand); font-size: 1.1rem; font-family: 'Playfair Display', serif; white-space: nowrap;" id="pradarshiniDateDisplay">—</span>
+                            
+                            <input type="date" id="pradarshiniDateInput" class="form-control" style="width: auto; padding: 8px 12px; font-size: 0.95rem; border: 2px solid var(--border-light); border-radius: 10px; cursor: pointer; white-space: nowrap;">
+                            
+                            <button type="button" id="btnPradarshiniNext" class="btn-primary btn-secondary" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;">अग्रिमदिनम् ▶</button>
+                            
+                            <button type="button" id="btnPradarshiniToday" onclick="setPradarshiniToday()" style="background: var(--secondary-accent); color: #FFFFFF; border: none; border-radius: 10px; padding: 8px 16px; font-size: 0.95rem; font-weight: 600; cursor: pointer; white-space: nowrap;">अद्य (Today)</button>
+                        </div>
+                        
+                        <!-- LEGEND BAR -->
+                        <div id="pradarshiniLegend" style="display: flex; align-items: center; gap: 16px; font-size: 0.85rem; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#E8F5E9;border:1px solid #4CAF50;"></span><strong style="color:#1B5E20;">✓ पाठः कृतः</strong></div>
+                            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFEBEE;border:1px solid #B71C1C;"></span><strong style="color:#B71C1C;">✗ वैयक्तिकम्</strong></div>
+                            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFF3E0;border:1px solid #D95D16;"></span><strong style="color:#D95D1C;">◆ सांस्थिकम्</strong></div>
+                            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#F8F9FA;border:1px solid var(--border-light);"></span><strong style="color:#6C757D;">○ शेषः</strong></div>
+                            <div style="display: flex; align-items: center; gap: 6px;"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#FFFFFF;border:1px solid var(--border-light);"></span><strong style="color:#9E9E9E;">— नास्ति</strong></div>
+                        </div>
                     </div>
                     
-                    <div id="pradarshiniBoardContainer" style="overflow-x: auto;"></div>
+                    <div id="pradarshiniBoardContainer" style="overflow-x: auto; margin-bottom: 20px;"></div>
                 </div>
             </div>
             
@@ -596,9 +614,6 @@
             <span style="font-weight: 600; color: var(--text-dark); font-size: 1.05rem; white-space: nowrap;">📅 दिनाङ्कः:</span>
             <button type="button" class="date-pill active" id="pillToday" onclick="setLogDate('today')" style="background: #FFFFFF; border: 2px solid #8B261D; color: #8B261D; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">अद्य (Today)</button>
             <button type="button" class="date-pill" id="pillYesterday" onclick="setLogDate('yesterday')" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">ह्यः (Yesterday)</button>
-            <button type="button" class="date-pill" id="pillDayBefore" onclick="setLogDate('dayBefore')" style="background: #FFFFFF; border: 2px solid var(--border-light); color: #2C1414; border-radius: 10px; padding: 8px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">परह्यः (Day Before)</button>
-            <label style="font-weight: 600; color: var(--text-dark); font-size: 0.95rem; margin-left: 10px; white-space: nowrap;">विशेष दिनाङ्कः:</label>
-            <input type="date" id="lessonLogDateInput" class="form-control" style="width: auto; padding: 8px 12px; font-size: 0.95rem; border: 2px solid var(--border-light); border-radius: 10px; cursor: pointer;" onchange="setLogDateFromInput()">
         </div>
         <div id="pastDateNotice" style="display: none; background: #FFF8E1; border: 1px solid #FBC02D; border-radius: 10px; padding: 10px 16px; color: #B76E00; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 10px;">📅 पूर्व-दिनाङ्कस्य पाठोल्लेखः — <span id="pastDateDisplay"></span></div>
     </div>
@@ -627,12 +642,22 @@
                     
                     <!-- CLASSES SECTION -->
                     <div id="entryClassesDiv">
-                        <div class="form-group"><label class="form-label">दिनाङ्कः (Date)</label><input type="date" id="dateInput" class="form-control" readonly></div>
+                        <div class="form-group"><label class="form-label">दिनाङ्कः (Date)</label><input type="date" id="dateInput" class="form-control" readonly disabled style="background: #F8F9FA; color: #6C757D;"></div>
                         <div class="form-group"><label class="form-label">कक्षा (Class / Gana)</label><select id="classSelect" class="form-control" onchange="handleClassSelection()"></select><div id="submissionStatus" style="font-size: 0.9rem; margin-top: 10px; font-weight: 600; background: var(--bg-secondary); padding: 10px; border-radius: 8px; border: 1px dashed var(--border-light); text-align: center;"></div></div>
                         <div class="form-group" id="leaveGroup" style="display:none; background: #FFF8F0; padding: 15px; border-radius: 12px; border: 1px solid #FFD8A8; margin-bottom: 20px;">
                             <label style="display: flex; align-items: center; gap: 8px; color: #C62828; font-weight: 600; cursor: pointer; margin: 0; font-size: 1.05rem;">
                                 <input type="checkbox" id="leaveCheckbox" style="width: 18px; height: 18px; accent-color: #C62828;" onchange="toggleLeaveMode()">🚫 अद्य एतां कक्षां न पाठयामि / अपाठयम् (Not taking this class)
                             </label>
+                            <!-- अपाठ्यम् Reason Radios -->
+                            <div id="leaveReasonRadios" style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed #FFC480; display: none;">
+                                <label style="font-weight: 600; color: #B76E00; font-size: 0.9rem; margin-bottom: 8px; display: block;">कारणं चिनोतु (Select Reason):</label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; color: #2C1414; margin-bottom: 6px; cursor: pointer;">
+                                    <input type="radio" name="leaveReason" value="PERSONAL" checked style="width: 16px; height: 16px; accent-color: #C62828;"> वैयक्तिकं कार्यम् (Personal Work)
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-weight: 500; color: #2C1414; margin-bottom: 6px; cursor: pointer;">
+                                    <input type="radio" name="leaveReason" value="INSTITUTIONAL" style="width: 16px; height: 16px; accent-color: #D95D16;"> सांस्थिकं कार्यम् (Institutional Work)
+                                </label>
+                            </div>
                             <div id="applyAllDiv" style="display:none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #FFC480;">
                                 <label style="display: flex; align-items: center; gap: 8px; color: #E65100; font-weight: 600; cursor: pointer; margin: 0; font-size: 0.95rem;">
                                     <input type="checkbox" id="applyAllCheckbox" style="width: 16px; height: 16px; accent-color: #E65100;">सर्वाभ्यः कक्षाभ्यः इदमेव कारणम् (Apply to ALL my pending classes today)
@@ -1078,6 +1103,35 @@
         <h2 style="color: var(--primary-brand); text-align: center; margin: 0 0 4px 0; font-family: 'Playfair Display', serif; font-size: 1.2rem;">📢 अद्यतन-पाठोल्लेखः अवशिष्टः</h2>
         <p style="color: var(--text-muted); text-align: center; margin: 0 0 12px 0; font-weight: 600; font-size: 0.85rem;">अद्य पाठोल्लेखं कर्तुम् अवशिष्टाः आचार्याः</p>
         <div id="pendingAcharyasList"></div>
+    </div>
+</div>
+
+<!-- Lesson Hover Tooltip (Pradarshini Matrix) -->
+<div id="lessonHoverTooltip"></div>
+
+<!-- Lesson Detail Modal (Pradarshini Matrix) -->
+<div id="lessonDetailModal">
+    <div class="modal-content"></div>
+</div>
+
+<!-- Floating Ask AI Chat Widget (Visible to all logged-in users) -->
+<div id="floatingAskAiBtn" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: none;">
+    <button onclick="toggleFloatingAskAi()" class="floating-ask-ai-btn" title="Ask AI">
+        ✨ Ask AI
+    </button>
+</div>
+
+<div id="floatingAskAiPopup" style="position: fixed; bottom: 80px; right: 24px; z-index: 10000; display: none; width: 360px; height: 460px; background: #FFFFFF; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.15); border: 1px solid var(--border-light); flex-direction: column; overflow: hidden; font-family: 'Tiro Devanagari Sanskrit', serif;">
+    <div style="background: #7A1C1C; color: #FFFFFF; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; font-family: 'Eczar', serif;">
+        <span style="font-size: 1.1rem; font-weight: 600;">✨ गुरुकुल-सहायकः (Ask AI)</span>
+        <button onclick="toggleFloatingAskAi()" class="floating-ask-ai-close" style="background: none; border: none; color: #FFFFFF; font-size: 1.4rem; cursor: pointer; line-height: 1; padding: 0;">✕</button>
+    </div>
+    <div id="floatingAskAiHistory" style="flex: 1; overflow-y: auto; padding: 16px; background: #FAF7F2; display: flex; flex-direction: column; gap: 10px; font-size: 0.88rem;">
+        <div class="floating-ai-msg">🙏 नमस्कारः! गुरुकुलस्य दत्तांशस्य विषये किमपि प्रच्छतु।</div>
+    </div>
+    <div style="padding: 12px 16px; border-top: 1px solid var(--border-light); display: flex; gap: 8px; background: #FFFFFF;">
+        <input type="text" id="floatingAskAiInput" class="form-control" placeholder="प्रच्छतु... (Ask...)" style="flex: 1; padding: 10px 14px; font-size: 0.85rem; border: 1.5px solid var(--border-input); border-radius: 10px; background: var(--bg-input); font-family: 'Tiro Devanagari Sanskrit', serif;" onkeypress="if(event.key === 'Enter') floatingAskAiSend()">
+        <button onclick="floatingAskAiSend()" class="floating-ask-ai-send" style="background: #7A1C1C; color: #FFFFFF; border: none; border-radius: 10px; padding: 10px 18px; cursor: pointer; font-weight: 600; font-family: 'Tiro Devanagari Sanskrit', serif;">Send</button>
     </div>
 </div>
 

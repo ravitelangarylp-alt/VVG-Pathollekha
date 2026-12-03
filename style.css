@@ -5,7 +5,7 @@
 
 :root {
     /* -- SCHOLARLY EDITORIAL COLOR PALETTE -- */
-    --bg-primary: #FAFAFA;                    /* Page background */
+    --bg-primary: #FAF7F2;                    /* Warm parchment page background */
     --bg-warm-tint: #FFF5EB;                  /* Warm top radial tint */
     --bg-card: #FFFFFF;                       /* Card/container background */
     --bg-secondary: #F8F9FA;                  /* Secondary backgrounds */
@@ -44,15 +44,18 @@
     --radius-pill: 9999px;                    /* Pill radius */
     
     /* -- PRESERVED STATUS COLORS (DO NOT CHANGE) -- */
-    --status-green-bg: #E8F5E9;               /* Submitted/Done */
-    --status-green-border: #4CAF50;
+    --status-green-bg: #F0F7F0;               /* Submitted/Done - soft green tint */
+    --status-green-border: #2E7D32;           /* Green left accent border */
     --status-green-text: #1B5E20;
-    --status-red-bg: #FFEBEE;                 /* Cancelled/Error */
-    --status-red-border: #E53935;
-    --status-red-text: #C62828;
-    --status-yellow-bg: #FFFDE7;              /* Pending/Not started */
-    --status-yellow-border: #FBC02D;
-    --status-yellow-text: #B76E00;
+    --status-red-bg: #FFEFEF;                 /* Personal Virama - soft red tint */
+    --status-red-border: #B71C1C;             /* Red left accent border */
+    --status-red-text: #B71C1C;
+    --status-institutional-bg: #FFF3E0;       /* Institutional Virama - saffron tint */
+    --status-institutional-border: #E65100;   /* Kesari left accent border */
+    --status-institutional-text: #E65100;
+    --status-pending-bg: #FFFFFF;             /* Pending - pure white, no yellow */
+    --status-pending-border: #E2E0DC;         /* Neutral light-grey border */
+    --status-pending-text: #6C757D;
     
     /* -- LEGACY SUPPORT (for existing code) -- */
     --primary-green: #2E7D32;
@@ -82,7 +85,7 @@ html {
 }
 
 body {
-    font-family: 'Inter', 'Laila', sans-serif;
+    font-family: 'Tiro Devanagari Sanskrit', serif;
     background-color: var(--bg-primary);
     color: var(--text-primary);
     margin: 0;
@@ -94,8 +97,22 @@ body {
     background-size: 100% 200px, 20px 20px;
 }
 
-h1, h2, h3, h4, h5, h6 {
-    font-family: 'Playfair Display', 'Yatra One', serif;
+h1 {
+    font-family: 'Inknut Antiqua', serif;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--primary-brand);
+    margin: 0 0 0.5em 0;
+}
+h2 {
+    font-family: 'Eczar', serif;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--primary-brand);
+    margin: 0 0 0.5em 0;
+}
+h3, h4, h5, h6 {
+    font-family: 'Laila', sans-serif;
     font-weight: 600;
     line-height: 1.3;
     color: var(--primary-brand);
@@ -113,7 +130,7 @@ h4 { font-size: 1.25rem; }
 }
 
 .btn-primary, .btn-secondary, .btn-danger, .btn-outline {
-    font-family: 'Inter', 'Laila', sans-serif;
+    font-family: 'Tiro Devanagari Sanskrit', serif;
     font-weight: 600;
 }
 
@@ -243,7 +260,7 @@ h4 { font-size: 1.25rem; }
 }
 
 .form-label {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Tiro Devanagari Sanskrit', serif;
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--text-dark);
@@ -1435,9 +1452,9 @@ select.form-control {
 }
 
 .student-attendance.attendance-warn {
-    background: var(--status-yellow-bg);
-    color: var(--status-yellow-text);
-    border: 1px solid var(--status-yellow-border);
+    background: var(--status-pending-bg);
+    color: var(--status-pending-text);
+    border: 1px solid var(--status-pending-border);
 }
 
 .student-attendance.attendance-poor {
@@ -1518,7 +1535,7 @@ th {
     font-weight: 700;
     font-size: 0.95rem;
     color: var(--primary-brand);
-    font-family: 'Inter', sans-serif;
+    font-family: 'Laila', sans-serif;
 }
 
 td {
@@ -1563,9 +1580,9 @@ td {
 }
 
 .cell-unsubmitted {
-    background-color: var(--status-yellow-bg);
-    border: 2px solid var(--status-yellow-border);
-    color: var(--status-yellow-text);
+    background-color: var(--status-pending-bg);
+    border: 2px solid var(--status-pending-border);
+    color: var(--status-pending-text);
     opacity: 0.9;
 }
 
@@ -1594,6 +1611,78 @@ td {
 .cell-submitted:hover .tooltip-text {
     visibility: visible;
     opacity: 1;
+}
+
+/* ============================================================
+   GANA-WISE TIMETABLE (CHART 2) — matches Chart 1 styling
+   ============================================================ */
+.gana-table-wrapper {
+    overflow-x: auto;
+    background: #FFFFFF;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-medium);
+    border: 1px solid var(--border-light);
+    margin-bottom: 24px;
+}
+
+.gana-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.gana-matrix th,
+.gana-matrix td {
+    border: 1px solid var(--border-light);
+    padding: 10px 4px;
+    vertical-align: middle;
+    position: relative;
+    font-size: 0.85rem;
+}
+
+.gana-matrix td.gana-cell {
+    padding: 6px 2px;
+}
+
+.gana-matrix td.gana-cell-empty {
+    background: #FFFFFF;
+    color: #9E9E9E;
+}
+
+/* Flat full-bleed sub-blocks for parallel classes */
+.gana-sub-block {
+    padding: 8px 6px;
+    border-radius: var(--radius-sm);
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.gana-sub-block:hover {
+    opacity: 0.85;
+}
+
+.gana-sub-divider {
+    height: 1px;
+    background: rgba(0,0,0,0.08);
+    margin: 4px 0;
+}
+
+/* Cell line styles for Acharya name below subject */
+.gana-cell-line1 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.2;
+}
+.gana-cell-line2 {
+    font-size: 0.72rem;
+    opacity: 0.75;
+    font-style: italic;
+    margin-top: 2px;
+    line-height: 1.1;
 }
 
 /* ============================================================
@@ -1627,6 +1716,12 @@ td {
     box-shadow: 0 1px 3px rgba(0,0,0,0.02);
 }
 
+.student-checkbox.present {
+    background: var(--status-green-bg);
+    border-color: var(--status-green-border);
+    box-shadow: 0 2px 6px rgba(46, 125, 50, 0.15);
+}
+
 .student-checkbox:hover {
     background: var(--status-green-bg);
     border-color: var(--status-green-border);
@@ -1640,6 +1735,10 @@ td {
     accent-color: var(--success-green);
 }
 
+.student-checkbox.present input {
+    accent-color: var(--status-green-border);
+}
+
 .student-checkbox label {
     margin: 0;
     font-size: 0.9rem;
@@ -1647,6 +1746,10 @@ td {
     cursor: pointer;
     color: var(--text-dark);
     font-family: 'Inter', sans-serif;
+}
+
+.student-checkbox.present label {
+    color: var(--status-green-text);
 }
 
 /* ============================================================
@@ -1902,6 +2005,65 @@ td {
     0% { opacity: 0.5; }
     50% { opacity: 1; }
     100% { opacity: 0.5; }
+}
+
+/* ============================================================
+   FLOATING ASK AI WIDGET
+   ============================================================ */
+.floating-ask-ai-btn {
+    background: #7A1C1C;
+    color: #FFD700;
+    border: none;
+    border-radius: 50px;
+    padding: 14px 20px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(122, 28, 28, 0.35);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Tiro Devanagari Sanskrit', serif;
+}
+
+.floating-ask-ai-btn:hover {
+    background: #A63329;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(122, 28, 28, 0.45);
+}
+
+.floating-ask-ai-close:hover {
+    color: #FFD700;
+}
+
+.floating-ask-ai-send:hover {
+    background: #A63329;
+}
+
+.floating-ai-msg {
+    background: #FFFDF9;
+    color: #4A148C;
+    padding: 10px 14px;
+    border-radius: 12px;
+    align-self: flex-start;
+    max-width: 85%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    line-height: 1.5;
+    font-size: 0.85rem;
+}
+
+.floating-user-msg {
+    background: #E3F2FD;
+    color: #0D47A1;
+    padding: 10px 14px;
+    border-radius: 12px 12px 12px 4px;
+    align-self: flex-end;
+    max-width: 85%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    line-height: 1.5;
+    font-size: 0.85rem;
+    font-weight: 600;
 }
 
 /* ============================================================
@@ -2239,4 +2401,294 @@ td {
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* ============================================================
+   PRADARSHINI SLOT-WISE MATRIX STYLES
+   ============================================================ */
+#pradarshiniBoardContainer {
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-medium);
+    background: #FFFFFF;
+    overflow: hidden;
+    border: 1px solid var(--border-light);
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 700px;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix th {
+    background: #7A1C1C;
+    font-weight: 700;
+    color: #FFFFFF;
+    font-size: 0.75rem;
+    padding: 12px 6px;
+    border: 1px solid #7A1C1C;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix th:first-child {
+    position: sticky;
+    left: 0;
+    background: #7A1C1C;
+    color: #FFD700;
+    border-right: 2px solid #7A1C1C;
+    z-index: 3;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td {
+    padding: 10px 4px;
+    border: 1px solid var(--border-light);
+    vertical-align: middle;
+    transition: background 0.2s ease, transform 0.2s ease;
+    position: relative;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td:first-child {
+    background: #FDF8F1; /* Light cream */
+    border-right: 2px solid var(--primary-brand);
+    font-weight: 700;
+    color: var(--primary-brand);
+    position: sticky;
+    left: 0;
+    z-index: 3;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-logged {
+    background: var(--status-green-bg);
+    border-left: 4px solid var(--status-green-border);
+    border-right: 1px solid var(--border-light);
+    border-top: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-light);
+    color: var(--status-green-text);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-logged:hover {
+    background: #E3F2E3;
+    transform: translateY(-2px);
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-personal {
+    background: var(--status-red-bg);
+    border-left: 4px solid var(--status-red-border);
+    border-right: 1px solid var(--border-light);
+    border-top: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-light);
+    color: var(--status-red-text);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-personal:hover {
+    background: #FFDBDB;
+    transform: translateY(-2px);
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-institutional {
+    background: var(--status-institutional-bg);
+    border-left: 4px solid var(--status-institutional-border);
+    border-right: 1px solid var(--border-light);
+    border-top: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-light);
+    color: var(--status-institutional-text);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-institutional:hover {
+    background: #FFE8CC;
+    transform: translateY(-2px);
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-pending {
+    background: var(--status-pending-bg);
+    border: 1px solid var(--status-pending-border);
+    color: var(--status-pending-text);
+    cursor: default;
+}
+
+#pradarshiniBoardContainer table.pradarshini-matrix td.cell-empty {
+    background: #FFFFFF;
+    color: #9E9E9E;
+}
+
+/* Hover tooltip */
+#lessonHoverTooltip {
+    position: fixed;
+    z-index: 10000;
+    background: #FFFFFF;
+    border: 1px solid var(--border-light);
+    border-left: 4px solid var(--primary-brand);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    color: var(--text-dark);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    pointer-events: none;
+    max-width: 280px;
+    line-height: 1.5;
+    display: none;
+}
+
+#lessonHoverTooltip strong {
+    color: var(--primary-brand);
+    display: block;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border-light);
+    padding-bottom: 4px;
+}
+
+#lessonHoverTooltip .tooltip-hint {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-light);
+}
+
+/* Slot chip variants */
+#pradarshiniBoardContainer .slot-chip-logged {
+    color: var(--status-green-text);
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer .slot-chip-personal {
+    color: var(--status-red-text);
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer .slot-chip-institutional {
+    color: var(--status-institutional-text);
+    font-weight: 700;
+}
+
+#pradarshiniBoardContainer .slot-chip-pending {
+    color: var(--status-pending-text);
+    font-weight: 600;
+}
+
+/* Detail modal */
+#lessonDetailModal {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    z-index: 11000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(6px);
+    background: rgba(0,0,0,0.45);
+}
+
+#lessonDetailModal .modal-content {
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 520px;
+    width: 90vw;
+    max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    border: 1px solid var(--border-light);
+    position: relative;
+}
+
+#lessonDetailModal .modal-close-btn {
+    position: absolute;
+    top: 12px; right: 16px;
+    background: none;
+    border: none;
+    font-size: 1.6rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    line-height: 1;
+}
+
+#lessonDetailModal .modal-close-btn:hover {
+    color: var(--primary-brand);
+}
+
+#lessonDetailModal h3 {
+    color: var(--primary-brand);
+    font-family: 'Playfair Display', serif;
+    margin: 0 0 16px 0;
+    font-size: 1.5rem;
+    text-align: center;
+    border-bottom: 2px solid var(--secondary-accent);
+    padding-bottom: 10px;
+}
+
+#lessonDetailModal .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-light);
+    font-size: 0.9rem;
+}
+
+#lessonDetailModal .detail-row .label {
+    font-weight: 600;
+    color: var(--text-dark);
+    text-align: left;
+    min-width: 150px;
+}
+
+#lessonDetailModal .detail-row .value {
+    color: var(--text-muted);
+    text-align: right;
+    word-break: break-word;
+}
+
+#lessonDetailModal .detail-row.attendance-row .value {
+    color: #1B5E20;
+    font-weight: 700;
+}
+
+#lessonDetailModal .detail-full-desc {
+    margin: 16px 0;
+    padding: 14px;
+    background: var(--bg-secondary);
+    border-radius: 10px;
+    border-left: 4px solid var(--primary-brand);
+    font-size: 0.9rem;
+    color: var(--text-dark);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+#lessonDetailModal .btn-close-modal {
+    display: block;
+    margin: 20px auto 0;
+    background: var(--primary-brand);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 28px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#lessonDetailModal .btn-close-modal:hover {
+    background: #A63329;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+    #pradarshiniBoardContainer table.pradarshini-matrix { font-size: 0.7rem; }
+    #pradarshiniBoardContainer table.pradarshini-matrix th,
+    #pradarshiniBoardContainer table.pradarshini-matrix td { padding: 6px 3px; }
 }
