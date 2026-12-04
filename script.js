@@ -11,8 +11,33 @@ window.matchStudentNames = function(dbName, uiName) {
 // ============================================================
 const SESSION_KEY = 'vvg_session';
 
+function syncVvgFcmToken(acharyaName) {
+    if (!acharyaName) return;
+    const token = (window.VVGApp && typeof window.VVGApp.getFcmToken === 'function')
+        ? window.VVGApp.getFcmToken()
+        : (window._vvgFcmToken || '');
+
+    if (token && typeof SCRIPT_URL !== 'undefined') {
+        const formData = new URLSearchParams();
+        formData.append('action', 'saveFcmToken');
+        formData.append('acharya', acharyaName);
+        formData.append('token', token);
+        fetch(SCRIPT_URL, { method: 'POST', body: formData }).catch(() => {});
+    }
+}
+
+window.onVvgTokenReady = function(token) {
+    window._vvgFcmToken = token;
+    if (typeof currentLoggedIn !== 'undefined' && currentLoggedIn) {
+        syncVvgFcmToken(currentLoggedIn);
+    }
+};
+
 function saveSession(userData) {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+    if (userData && userData.name) {
+        syncVvgFcmToken(userData.name);
+    }
 }
 
 function getSession() {
@@ -33,11 +58,11 @@ function restoreSession() {
     if (session) {
         currentLoggedIn = session.name || "";
         isAdmin = session.role === 'admin' || false;
+        syncVvgFcmToken(currentLoggedIn);
         return true;
     }
     return false;
 }
-
 function showLoginGateway() {
     document.getElementById('loginGateway').style.display = 'flex';
     document.getElementById('appShell').style.display = 'none';
