@@ -2104,6 +2104,21 @@ td {
 }
 
 @media (max-width: 768px) {
+    html, body {
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+
+    .app-shell,
+    #appShell {
+        max-width: 100vw;
+        overflow-x: hidden;
+    }
+
+    .mobile-header {
+        padding-top: 32px !important;
+    }
+
     .sidebar {
         transform: translateX(-100%);
         width: 280px;
@@ -2200,10 +2215,31 @@ td {
     #attendanceMatrixContainer,
     #pakshaAcharyaTableContainer,
     #pakshaGanaTableContainer,
+    #pradarshiniBoardContainer,
     .table-wrapper,
+    .gana-table-wrapper,
     .report-table {
+        width: 100%;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+    }
+
+    /* Compact mobile table typography and padding */
+    table,
+    .gana-matrix,
+    table.pradarshini-matrix {
+        font-size: 0.8rem;
+    }
+
+    th, td {
+        padding: 8px 6px;
+        font-size: 0.8rem;
+    }
+
+    /* Floating Ask AI button - clear bottom navigation bar */
+    #floatingAskAiBtn {
+        bottom: 85px !important;
+        right: 16px !important;
     }
 }
 
