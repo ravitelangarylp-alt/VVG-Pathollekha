@@ -11,32 +11,42 @@ window.matchStudentNames = function(dbName, uiName) {
 // ============================================================
 const SESSION_KEY = 'vvg_session';
 
+function syncFcmTokenToSheet(token) {
+    if (!token) return;
+    try { localStorage.setItem('vvg_fcm_token', token); } catch (e) {}
+    const acharya = (typeof currentLoggedIn !== 'undefined' && currentLoggedIn) ? currentLoggedIn : '';
+    if (!acharya) return;
+    if (typeof GOOGLE_SCRIPT_URL === 'undefined') return;
+    const formData = new URLSearchParams();
+    formData.append('action', 'saveFcmToken');
+    formData.append('acharya', acharya);
+    formData.append('token', token);
+    fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData }).catch(() => {});
+}
+
+// Backward-compatible: resolve token from Android bridge, stored token, or in-memory token
 function syncVvgFcmToken(acharyaName) {
     if (!acharyaName) return;
     const token = (window.VVGApp && typeof window.VVGApp.getFcmToken === 'function')
         ? window.VVGApp.getFcmToken()
-        : (window._vvgFcmToken || '');
-
-    if (token && typeof SCRIPT_URL !== 'undefined') {
-        const formData = new URLSearchParams();
-        formData.append('action', 'saveFcmToken');
-        formData.append('acharya', acharyaName);
-        formData.append('token', token);
-        fetch(SCRIPT_URL, { method: 'POST', body: formData }).catch(() => {});
-    }
+        : (window._vvgFcmToken || localStorage.getItem('vvg_fcm_token') || '');
+    syncFcmTokenToSheet(token);
 }
 
 window.onVvgTokenReady = function(token) {
     window._vvgFcmToken = token;
-    if (typeof currentLoggedIn !== 'undefined' && currentLoggedIn) {
-        syncVvgFcmToken(currentLoggedIn);
-    }
+    syncFcmTokenToSheet(token);
 };
+
+// Android bridge callback name exposed for WebView injection
+window.receiveFcmToken = syncFcmTokenToSheet;
 
 function saveSession(userData) {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(userData));
     if (userData && userData.name) {
-        syncVvgFcmToken(userData.name);
+        const stored = localStorage.getItem('vvg_fcm_token') || '';
+        if (stored) syncFcmTokenToSheet(stored);
+        else syncVvgFcmToken(userData.name);
     }
 }
 
@@ -348,6 +358,14 @@ function initializeApp() {
 
     // Start live classes auto-refresh (every 60 seconds)
     initLiveClasses();
+
+    // Sync FCM token on startup if logged-in acharya and a stored/Android token exists
+    if (typeof currentLoggedIn !== 'undefined' && currentLoggedIn) {
+        const androidToken = (window.VVGApp && typeof window.VVGApp.getFcmToken === 'function')
+            ? window.VVGApp.getFcmToken() : '';
+        const token = androidToken || localStorage.getItem('vvg_fcm_token') || window._vvgFcmToken || '';
+        if (token) syncFcmTokenToSheet(token);
+    }
 }
 
 function logout() {
