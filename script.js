@@ -2702,12 +2702,19 @@ function getPradarshiniCellState(log) {
 // Parse a time string like "06:30–07:55" or "06:30-07:55" into {start, end} minutes
 function parseTimeRange(timeStr) {
     if (!timeStr) return null;
-    const parts = String(timeStr).split(/[–-]/).map(s => s.trim());
+    const t = String(timeStr).trim();
+    // Only match strict HH:MM–HH:MM or HH:MM-HH:MM patterns; ignores यथेष्टम् etc.
+    if (!/^\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}$/.test(t)) return null;
+    const parts = t.split(/[–-]/).map(s => s.trim());
     if (parts.length !== 2) return null;
     const toMinutes = (t) => {
         const m = String(t).match(/^(\d{1,2}):(\d{2})$/);
         if (!m) return null;
-        return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        let hour = parseInt(m[1], 10);
+        const minute = parseInt(m[2], 10);
+        // Treat 1–5 o'clock without AM/PM as PM (afternoon slots like 01:30–02:25)
+        if (hour >= 1 && hour <= 5) hour += 12;
+        return hour * 60 + minute;
     };
     const start = toMinutes(parts[0]);
     const end = toMinutes(parts[1]);
