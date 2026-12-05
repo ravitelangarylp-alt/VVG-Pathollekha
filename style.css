@@ -2211,8 +2211,30 @@ td {
         min-height: 40px;
     }
     
-    /* Scrollable tables */
-    #attendanceMatrixContainer,
+    /* Prevent flex/grid parents from blocking horizontal scroll */
+    .main-content,
+    .view-section,
+    .card,
+    .container {
+        min-width: 0;
+    }
+
+    /* Scrollable table wrapper */
+    .table-scroll-wrapper {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
+    }
+
+    .table-scroll-wrapper table {
+        min-width: 650px;
+        width: max-content;
+    }
+
+    /* Other scrollable table containers */
     #pakshaAcharyaTableContainer,
     #pakshaGanaTableContainer,
     #pradarshiniBoardContainer,
@@ -2228,7 +2250,6 @@ td {
     }
 
     /* Ensure tables trigger horizontal scroll instead of squishing */
-    #attendanceMatrixContainer table,
     #pakshaAcharyaTableContainer table,
     #pakshaGanaTableContainer table,
     #pradarshiniBoardContainer table,
