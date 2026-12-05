@@ -2835,7 +2835,7 @@ function openLiveClassesModal() {
         }
         if (nextSlotEl && next) {
             const h = Math.floor(next.diff / 60), m = next.diff % 60;
-            nextSlotEl.textContent = `अगामी: ${escapeHtml(next.subject)} (${escapeHtml(next.gana)}) — ${escapeHtml(next.acharya)} पछि ${next.diff} मिनिटे`;
+            nextSlotEl.textContent = `आगामी पाठः — ${escapeHtml(next.subject)} (${escapeHtml(next.gana)}) • ${escapeHtml(next.acharya)} (${next.diff} निमेषानन्तरम्)`;
         } else if (nextSlotEl) {
             nextSlotEl.textContent = '';
         }

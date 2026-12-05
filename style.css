@@ -2844,6 +2844,24 @@ td {
         padding: 5px 8px;
         font-size: 0.8rem;
     }
+
+    /* Notice Board & Calendar - stack two columns into single column on mobile */
+    .notice-calendar-grid {
+        grid-template-columns: 1fr !important;
+        gap: 20px !important;
+    }
+
+    .notice-calendar-col {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .notice-calendar-col hr,
+    .notice-calendar-col [style*="border-bottom"] {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
 }
 
 /* ============================================================
