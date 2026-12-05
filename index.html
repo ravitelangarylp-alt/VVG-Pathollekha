@@ -592,14 +592,41 @@
                         </div>
                     </div>
                     
-                    <!-- Notices Shortcut Panel -->
-                    <div id="adminHubNotices" class="admin-hub-panel" style="display: none; text-align: center; padding: 40px;">
-                        <div class="coming-soon-icon" style="font-size: 4rem; margin-bottom: 20px;">📢</div>
-                        <h3 style="color: var(--primary-brand); margin: 0 0 12px 0; font-family: 'Playfair Display', serif;">सूचना-प्रबन्धनम् (Notice Management)</h3>
-                        <p style="color: var(--text-muted); margin: 0 0 24px 0; font-size: 1rem;">पूर्ण सूचना-फलकम् खोलतु</p>
-                        <button class="btn-primary" onclick="showSection('noticeBoardView')" style="background: var(--secondary-accent); font-size: 1.1rem; padding: 12px 28px;">
-                            सूचना-फलकम् खोलतु (Open Notice Board)
-                        </button>
+                    <!-- Custom Push Notification Panel (Admin only) -->
+                    <div id="adminHubNotices" class="admin-hub-panel" style="display: none;">
+                        <div class="card" style="margin-bottom: 24px;">
+                            <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif; display: flex; align-items: center; gap: 8px;">
+                                🔔 कस्टम्-सूचना प्रेषणम् (Send Custom Notification)
+                            </h3>
+
+                            <div style="display: grid; gap: 14px;">
+                                <div class="form-group">
+                                    <label class="form-label">शीर्षकम् (Notification Title) *</label>
+                                    <input type="text" id="customNotifTitle" class="form-control" placeholder="उदाः आचार्य-निषदनम् / बैठक">
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label">सन्देशः (Notification Message) *</label>
+                                    <textarea id="customNotifMessage" class="form-control" rows="4" placeholder="आचार्याणां सूचनां लिखतु..."></textarea>
+                                </div>
+
+                                <div class="form-group">
+                                    <label style="font-weight: 600; color: var(--text-dark); font-size: 0.9rem; margin-bottom: 8px; display: block;">प्राप्तकर्त्ता: (Recipients)</label>
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: var(--primary-brand);">
+                                        <input type="checkbox" id="customNotifSelectAll"> सर्वे आचार्याः (Select All)
+                                    </label>
+                                    <div id="customNotifRecipients" style="max-height: 260px; overflow-y: auto; border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 10px; background: var(--bg-secondary); display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; font-size: 0.85rem;">
+                                        <!-- Acharya checkboxes injected by renderCustomNotifRecipients() -->
+                                    </div>
+                                </div>
+
+                                <div style="display: flex; justify-content: flex-end;">
+                                    <button id="customNotifSendBtn" class="btn-primary" onclick="sendCustomNotification()" style="min-width: 160px;">
+                                        प्रेषयतु (Send Notification)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

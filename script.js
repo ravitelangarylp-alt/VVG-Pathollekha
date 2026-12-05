@@ -2001,6 +2001,109 @@ function switchAdminHubSubTab(subtab) {
     if (subtab === 'pakshaReport') {
         renderPakshaReport();
     }
+
+    if (subtab === 'notices') {
+        renderCustomNotifRecipients();
+    }
+}
+
+// ============================================================
+// CUSTOM PUSH NOTIFICATION (Admin)
+// ============================================================
+
+function renderCustomNotifRecipients() {
+    const container = document.getElementById('customNotifRecipients');
+    const selectAll = document.getElementById('customNotifSelectAll');
+    if (!container) return;
+
+    container.innerHTML = '';
+    (acharyasData || []).forEach(a => {
+        if (!a.Name || !a.Name.trim()) return;
+        const label = document.createElement('label');
+        label.style.display = 'flex';
+        label.style.alignItems = 'center';
+        label.style.gap = '8px';
+        label.style.cursor = 'pointer';
+        label.style.padding = '6px 8px';
+        label.style.borderRadius = 'var(--radius-sm)';
+        label.style.transition = 'background 0.2s ease';
+        label.style.fontSize = '0.85rem';
+        label.style.color = 'var(--text-dark)';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = a.Name;
+        cb.name = 'customNotifTarget';
+        cb.style.accentColor = 'var(--primary-brand)';
+        cb.addEventListener('change', updateCustomNotifSelectAll);
+
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(a.Name));
+        container.appendChild(label);
+    });
+
+    if (selectAll) selectAll.checked = false;
+    selectAll.addEventListener('change', toggleCustomNotifSelectAll);
+}
+
+function toggleCustomNotifSelectAll() {
+    const selectAll = document.getElementById('customNotifSelectAll');
+    const boxes = document.querySelectorAll('#customNotifRecipients input[type="checkbox"]');
+    boxes.forEach(cb => { cb.checked = selectAll.checked; });
+}
+
+function updateCustomNotifSelectAll() {
+    const selectAll = document.getElementById('customNotifSelectAll');
+    const boxes = document.querySelectorAll('#customNotifRecipients input[type="checkbox"]');
+    if (!boxes.length) { selectAll.checked = false; return; }
+    selectAll.checked = [...boxes].every(cb => cb.checked);
+}
+
+async function sendCustomNotification() {
+    const titleInput = document.getElementById('customNotifTitle');
+    const messageInput = document.getElementById('customNotifMessage');
+    const btn = document.getElementById('customNotifSendBtn');
+
+    const title = (titleInput && titleInput.value) ? titleInput.value.trim() : '';
+    const message = (messageInput && messageInput.value) ? messageInput.value.trim() : '';
+    const boxes = document.querySelectorAll('#customNotifRecipients input[type="checkbox"]:checked');
+    const selected = Array.from(boxes).map(cb => cb.value);
+    const selectAll = document.getElementById('customNotifSelectAll');
+    const sendToAll = selectAll ? selectAll.checked : false;
+
+    if (!title) return alert('कृपया शीर्षकं प्रवेशयतु। (Please enter a title)');
+    if (!message) return alert('कृपया सन्देशः प्रवेशयतु। (Please enter a message)');
+    if (!selected.length) return alert('कृपया कम्पि एकं प्राप्तकर्त्तं चिन्वन्तु। (Please select at least one recipient)');
+
+    const origText = btn.innerText;
+    btn.innerText = 'प्रेष्यति... (Sending...)';
+    btn.disabled = true;
+
+    const fd = new URLSearchParams();
+    fd.append('action', 'sendCustomNotification');
+    fd.append('title', title);
+    fd.append('message', message);
+    fd.append('sendToAll', sendToAll ? 'true' : 'false');
+    fd.append('targets', JSON.stringify(selected));
+
+    try {
+        const res = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: fd });
+        const text = await res.text();
+        if (text && text.toLowerCase().includes('ok')) {
+            showToast('सूचनाः सर्वेषां प्रेषिताः! (Notification sent!)', 'success');
+            if (titleInput) titleInput.value = '';
+            if (messageInput) messageInput.value = '';
+            if (selectAll) selectAll.checked = false;
+            boxes.forEach(cb => { cb.checked = false; });
+        } else {
+            showToast('प्रेषणे दोषः जातः। (Failed to send)', 'error');
+        }
+    } catch (e) {
+        showToast('नेटवर्क-दोषः। (Network error)', 'error');
+    } finally {
+        btn.innerText = origText;
+        btn.disabled = false;
+    }
 }
 
 function renderPakshaReport() {
