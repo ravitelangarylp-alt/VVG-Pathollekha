@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -1141,6 +1141,13 @@
     <div class="modal-content"></div>
 </div>
 
+<!-- Floating 🔴 Live Classes Button (Admin & Acharya) -->
+<div id="floatingLiveBtn" style="position: fixed; bottom: 90px; right: 24px; z-index: 9998; display: none;">
+    <button onclick="openLiveClassesModal()" class="floating-live-btn" title="वर्तमानाः पाठाः (Live Classes)">
+        🔴 Live
+    </button>
+</div>
+
 <!-- Floating Ask AI Chat Widget (Visible to all logged-in users) -->
 <div id="floatingAskAiBtn" style="position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: none;">
     <button onclick="toggleFloatingAskAi()" class="floating-ask-ai-btn" title="Ask AI">
@@ -1162,7 +1169,38 @@
     </div>
 </div>
 
+<!-- Live Classes Modal (Admin & Acharya) -->
+<div id="liveClassesModal" style="display: none; position: fixed; inset: 0; z-index: 11000; background: rgba(26, 26, 46, 0.55); backdrop-filter: blur(4px); justify-content: center; align-items: center; padding: 24px;">
+    <div class="modal-content" style="max-width: 480px; width: 92vw; max-height: 85vh; overflow-y: auto; font-family: 'Tiro Devanagari Sanskrit', serif;">
+        <div style="background: #7A1C1C; color: #FFFFFF; padding: 16px 20px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.3rem; animation: pulse 1.5s infinite;">🔴</span>
+                <span style="font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em;">वर्तमानाः पाठाः (Live Classes)</span>
+            </div>
+            <button onclick="closeLiveClassesModal()" style="background: none; border: none; color: #FFFFFF; font-size: 1.6rem; cursor: pointer; line-height: 1; padding: 0;">✕</button>
+        </div>
+        <div style="padding: 18px 20px; background: #FAF7F2;">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+                <span style="font-size: 0.85rem; color: var(--text-muted);">समयः:</span>
+                <span id="liveCurrentTime" style="font-weight: 700; color: var(--primary-brand); font-family: 'Playfair Display', serif; font-size: 1rem;">--:-- IST</span>
+            </div>
+            <div id="liveClassesList" style="display: flex; flex-direction: column; gap: 10px;">
+                <!-- Live class cards injected here -->
+            </div>
+            <div id="liveEmptyState" style="display: none; text-align: center; padding: 24px 12px; color: var(--text-muted);">
+                <div style="font-size: 2rem; margin-bottom: 8px;">😴</div>
+                <div style="font-weight: 600; color: var(--text-dark); margin-bottom: 6px;">अस्मिन् समये कोऽपि पाठः न प्रचलति।</div>
+                <div style="font-size: 0.85rem;">No class in progress right now.</div>
+                <div id="liveNextSlot" style="margin-top: 10px; font-size: 0.8rem; color: var(--primary-brand); font-weight: 600;"></div>
+            </div>
+        </div>
+        <div style="padding: 12px 20px 20px; border-top: 1px solid var(--border-light); text-align: right;">
+            <button onclick="closeLiveClassesModal()" class="btn-outline" style="padding: 10px 24px;">वस्त्रैः (Close)</button>
+        </div>
+    </div>
+</div>
+
 <script src="data.js"></script>
-<script src="script.js"></script>
+<script src="script.js?v=4"></script>
 </body>
 </html>

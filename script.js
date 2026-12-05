@@ -162,6 +162,7 @@ async function handleLogin(event) {
                 hideLoginGateway();
                 initializeApp();
                 document.getElementById('floatingAskAiBtn').style.display = 'block';
+                document.getElementById('floatingLiveBtn').style.display = 'block';
             } else {
                 alert("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
             }
@@ -188,6 +189,7 @@ async function handleLogin(event) {
                     hideLoginGateway();
                     initializeApp();
                     document.getElementById('floatingAskAiBtn').style.display = 'block';
+                    document.getElementById('floatingLiveBtn').style.display = 'block';
                     // Show pending lessons popup after login for this acharya
                     checkAndShowPendingAcharyasPopup();
                 } else {
@@ -204,6 +206,7 @@ async function handleLogin(event) {
             hideLoginGateway();
             initializeApp();
             document.getElementById('floatingAskAiBtn').style.display = 'block';
+            document.getElementById('floatingLiveBtn').style.display = 'block';
         }
     } catch (e) {
         console.error("Login error:", e);
@@ -342,6 +345,9 @@ function initializeApp() {
         showLoginGateway();
         showSection('dashboard');
     }
+
+    // Start live classes auto-refresh (every 60 seconds)
+    initLiveClasses();
 }
 
 function logout() {
@@ -355,6 +361,10 @@ function logout() {
     // Hide Admin Hub sidebar button
     const adminHubBtn = document.getElementById('navAdminHubBtn');
     if (adminHubBtn) adminHubBtn.style.display = 'none';
+    // Hide floating live button and close live modal on logout
+    const liveBtn = document.getElementById('floatingLiveBtn');
+    if (liveBtn) liveBtn.style.display = 'none';
+    closeLiveClassesModal();
     closeModals();
     showLoginGateway();
 }
@@ -2685,6 +2695,167 @@ function getPradarshiniCellState(log) {
     return { state: 'logged', label: '✓', cssClass: 'cell-logged', iconTitle: 'पाठः कृतः (Taught)', desc: desc, att: att };
 }
 
+// ----------------------------------------------------
+// 🔴 LIVE CLASSES DETECTION & HIGHLIGHTING
+// ----------------------------------------------------
+
+// Parse a time string like "06:30–07:55" or "06:30-07:55" into {start, end} minutes
+function parseTimeRange(timeStr) {
+    if (!timeStr) return null;
+    const parts = String(timeStr).split(/[–-]/).map(s => s.trim());
+    if (parts.length !== 2) return null;
+    const toMinutes = (t) => {
+        const m = String(t).match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return null;
+        return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    };
+    const start = toMinutes(parts[0]);
+    const end = toMinutes(parts[1]);
+    if (start === null || end === null) return null;
+    return { start, end };
+}
+
+// Get current time in IST (UTC+5:30) as minutes since midnight
+function getCurrentISTMinutes() {
+    const now = new Date();
+    const utcMinutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+    return utcMinutes + 5 * 60 + 30;
+}
+
+// Return array of currently ongoing classes from timetableData
+function getCurrentLiveClasses() {
+    const nowMin = getCurrentISTMinutes();
+    const live = [];
+    for (const [acharya, classes] of Object.entries(timetableData || {})) {
+        (classes || []).forEach(c => {
+            const range = parseTimeRange(c.time);
+            if (!range) return;
+            const inRange = (range.start <= range.end)
+                ? (nowMin >= range.start && nowMin < range.end)
+                : (nowMin >= range.start || nowMin < range.end);
+            if (inRange) {
+                live.push({
+                    gana: c.gana || '',
+                    subject: c.subject || '',
+                    acharya: acharya,
+                    time: c.time || '',
+                    vibhaga: c.vibhaga || '',
+                    sthana: c.sthana || c.location || ''
+                });
+            }
+        });
+    }
+    return live;
+}
+
+// Highlight live class cells in the Pradarshini board
+function highlightLiveClasses() {
+    const live = getCurrentLiveClasses();
+    const liveKeys = new Set(live.map(c => makeKey(c.acharya, c.gana, c.subject)));
+    const container = document.getElementById('pradarshiniBoardContainer');
+    if (!container) return;
+    container.querySelectorAll('td').forEach(cell => {
+        const chip = cell.querySelector('.slot-chip');
+        if (!chip) return;
+        const subjEl = chip.querySelector('.slot-subject');
+        const ganaEl = chip.querySelector('.slot-gana');
+        if (!subjEl || !ganaEl) return;
+        const subject = subjEl.textContent.trim();
+        const gana = ganaEl.textContent.replace(/^·\s*/, '').trim();
+        const ach = cell.getAttribute('data-ach') || '';
+        if (liveKeys.has(makeKey(ach, gana, subject))) {
+            cell.classList.add('live-class-active');
+            if (!cell.querySelector('.live-badge')) {
+                const badge = document.createElement('span');
+                badge.className = 'live-badge';
+                badge.textContent = '🔴 LIVE';
+                chip.appendChild(badge);
+            }
+        } else {
+            cell.classList.remove('live-class-active');
+            const badge = cell.querySelector('.live-badge');
+            if (badge) badge.remove();
+        }
+    });
+}
+
+// Open Live Classes modal
+function openLiveClassesModal() {
+    const modal = document.getElementById('liveClassesModal');
+    const timeEl = document.getElementById('liveCurrentTime');
+    const listEl = document.getElementById('liveClassesList');
+    const emptyEl = document.getElementById('liveEmptyState');
+    const nextSlotEl = document.getElementById('liveNextSlot');
+    if (!modal) return;
+    const now = new Date();
+    const istMin = getCurrentISTMinutes();
+    const istTotal = ((istMin % 1440) + 1440) % 1440;
+    const istHours = Math.floor(istTotal / 60);
+    const istMins = istTotal % 60;
+    if (timeEl) timeEl.textContent = `${String(istHours).padStart(2, '0')}:${String(istMins).padStart(2, '0')} IST`;
+    const live = getCurrentLiveClasses();
+    listEl.innerHTML = '';
+    if (live.length === 0) {
+        if (emptyEl) emptyEl.style.display = 'block';
+        let next = null;
+        for (const [acharya, classes] of Object.entries(timetableData || {})) {
+            (classes || []).forEach(c => {
+                const range = parseTimeRange(c.time);
+                if (!range) return;
+                const diff = (range.start - istMin + 1440) % 1440;
+                if (diff > 0 && (!next || diff < next.diff)) {
+                    next = { diff, acharya, ...c };
+                }
+            });
+        }
+        if (nextSlotEl && next) {
+            const h = Math.floor(next.diff / 60), m = next.diff % 60;
+            nextSlotEl.textContent = `अगामी: ${escapeHtml(next.subject)} (${escapeHtml(next.gana)}) — ${escapeHtml(next.acharya)} पछि ${next.diff} मिनिटे`;
+        } else if (nextSlotEl) {
+            nextSlotEl.textContent = '';
+        }
+    } else {
+        if (emptyEl) emptyEl.style.display = 'none';
+        live.forEach(c => {
+            const card = document.createElement('div');
+            card.style.background = '#FFFFFF';
+            card.style.border = '1px solid var(--border-light)';
+            card.style.borderLeft = '4px solid #B71C1C';
+            card.style.borderRadius = 'var(--radius-md)';
+            card.style.padding = '12px 14px';
+            card.style.boxShadow = 'var(--shadow-soft)';
+            let sthanaHtml = '';
+            if (c.sthana) sthanaHtml = `<div style="margin-top:6px; display:flex; align-items:center; gap:6px; font-size:0.82rem; color:var(--text-dark);"><span>📍</span><span style="font-weight:600;">Sthana:</span> <span style="font-weight:500;">${escapeHtml(c.sthana)}</span></div>`;
+            card.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
+                    <div style="font-weight:700; color:#B71C1C; font-size:0.9rem;">🔴 LIVE</div>
+                    <div style="font-size:0.78rem; color:var(--text-muted); white-space:nowrap;">${escapeHtml(c.time)}</div>
+                </div>
+                <div style="margin-bottom:4px;"><span style="color:var(--secondary-accent); font-weight:600; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em;">गणः</span> <div style="font-weight:600; color:var(--text-dark);">${escapeHtml(c.gana)}</div></div>
+                <div style="margin-bottom:4px;"><span style="color:var(--secondary-accent); font-weight:600; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em;">विषयः</span> <div style="font-weight:600; color:var(--text-dark);">${escapeHtml(c.subject)}</div></div>
+                <div style="margin-bottom:4px;"><span style="color:var(--secondary-accent); font-weight:600; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.05em;">आचार्यः</span> <div style="font-weight:600; color:var(--text-dark);">${escapeHtml(c.acharya)}</div></div>
+                ${sthanaHtml}
+            `;
+            listEl.appendChild(card);
+        });
+    }
+    modal.style.display = 'flex';
+}
+
+// Close Live Classes modal
+function closeLiveClassesModal() {
+    const modal = document.getElementById('liveClassesModal');
+    if (modal) modal.style.display = 'none';
+}
+
+// Start live classes auto-refresh (every 60 seconds)
+function initLiveClasses() {
+    highlightLiveClasses();
+    setInterval(() => {
+        highlightLiveClasses();
+    }, 60000);
+}
+
 function generatePradarshiniBoard() {
     const dateStr = selectedPradarshiniDate || new Date().toISOString().split('T')[0];
     const dateInputEl = document.getElementById('pradarshiniDateInput');
@@ -2785,6 +2956,9 @@ function generatePradarshiniBoard() {
 
     // Attach hover listeners for tooltip
     attachPradarshiniHover();
+
+    // Highlight currently live classes
+    highlightLiveClasses();
 }
 
 function attachPradarshiniHover() {
