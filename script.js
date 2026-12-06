@@ -127,22 +127,26 @@ function updateRolePillSelection(containerSelector, role) {
 function handleLoginRoleChange() {
     const role = getSelectedRole();
     const usernameGroup = document.getElementById('usernameGroup');
+    const usernameInput = document.getElementById('loginUsername');
     const pinAndLoginFields = document.getElementById('pinAndLoginFields');
     const parentComingSoon = document.getElementById('parentComingSoon');
     const ganaRoleField = document.getElementById('ganaRoleField');
     
     if (role === 'parent') {
         if (usernameGroup) usernameGroup.style.display = 'none';
+        if (usernameInput) usernameInput.removeAttribute('required');
         if (pinAndLoginFields) pinAndLoginFields.style.display = 'none';
         if (parentComingSoon) parentComingSoon.style.display = 'block';
         if (ganaRoleField) ganaRoleField.style.display = 'none';
     } else if (role === 'gana') {
         if (usernameGroup) usernameGroup.style.display = 'none';
+        if (usernameInput) usernameInput.removeAttribute('required');
         if (pinAndLoginFields) pinAndLoginFields.style.display = 'block';
         if (parentComingSoon) parentComingSoon.style.display = 'none';
         if (ganaRoleField) ganaRoleField.style.display = 'block';
     } else {
         if (usernameGroup) usernameGroup.style.display = 'block';
+        if (usernameInput) usernameInput.setAttribute('required', 'required');
         if (pinAndLoginFields) pinAndLoginFields.style.display = 'block';
         if (parentComingSoon) parentComingSoon.style.display = 'none';
         if (ganaRoleField) ganaRoleField.style.display = 'none';
@@ -162,7 +166,7 @@ async function handleLogin(event) {
     const username = document.getElementById('loginUsername').value.trim();
     const pin = document.getElementById('loginPin').value.trim();
     
-    if (!username) return alert("कृपया यूजरनाम लिखें!");
+    if (role !== 'gana' && !username) return alert("कृपया यूजरनाम लिखें!");
     if (!pin) return alert("कृपया पासवर्ड/फोन नंबर लिखें!");
     
     const btn = event.target.querySelector('button[type="submit"]');
@@ -369,11 +373,20 @@ function logoutGana() {
 }
 
 function showGanaDashboard() {
-    document.querySelectorAll('.view-section').forEach(sec => sec.style.display = 'none');
+    // Hide login gateway and main app shell
+    const loginGateway = document.getElementById('loginGateway');
+    if (loginGateway) loginGateway.style.display = 'none';
     const appShell = document.getElementById('appShell');
     if (appShell) appShell.style.display = 'none';
+    
+    // Show gana dashboard (now outside #appShell so it's not hidden)
     const ganaView = document.getElementById('ganaDashboardView');
-    if (ganaView) ganaView.style.display = 'block';
+    if (ganaView) {
+        ganaView.style.display = 'block';
+        ganaView.style.opacity = '1';
+        ganaView.style.pointerEvents = 'auto';
+        ganaView.style.visibility = 'visible';
+    }
     
     // Hide sidebar and bottom nav for Gana role
     const sidebar = document.getElementById('sidebar');
@@ -1337,6 +1350,10 @@ function showSection(sectionId) {
     } else if (sectionId === 'studentProfileView') {
         renderStudentsDirectory();
     } else if (sectionId === 'studentClassLogsView') {
+        const targetSec = document.getElementById(sectionId);
+        if (targetSec) {
+            targetSec.style.setProperty('display', 'block', 'important');
+        }
         initStudentClassLogsView();
     } else if (sectionId === 'attendanceView') {
         // Initialize month picker to current month
@@ -1503,7 +1520,7 @@ function renderStudentClassTimingLogs() {
         container.innerHTML = `
             <div style="text-align: center; padding: 40px; color: var(--text-muted);">
                 <div style="font-size: 3rem; margin-bottom: 16px;">📝</div>
-                <p style="font-size: 1.1rem;">कोऽपि पाठोल्लेखः न लब्धः (No class timing logs found)</p>
+                <p style="font-size: 1.1rem;">अस्मिन् दिनाङ्के कोऽपि छात्र-पाठोल्लेखः नास्ति (No student logs found)</p>
                 <p style="font-size: 0.9rem; margin-top: 8px;">फिल्टर परिवर्तयतु वा नूतनं प्रवेशम् गमयतु।</p>
             </div>
         `;

@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=10">
+    <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -201,48 +201,6 @@
 </div>
             </div>
             
-            <!-- STUDENT CLASS TIMING LOGS VIEW (छात्राणां पाठोल्लेखः) -->
-            <div id="studentClassLogsView" class="view-section" style="display: none;">
-                <div class="card">
-                    <h2 class="card-title" style="margin: 0 0 20px 0;">📝 छात्राणां पाठोल्लेखः (Student Class Timing Logs)</h2>
-                    
-                    <!-- Filters -->
-                    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; background: var(--bg-secondary); padding: 16px; border-radius: 12px; border: 1px solid var(--border-light);">
-                        <div class="form-group" style="margin: 0;">
-                            <label class="form-label">दिनाङ्कः (Date)</label>
-                            <input type="date" id="studentClassLogDate" class="form-control" style="width: auto;">
-                        </div>
-                        <button type="button" class="btn-primary btn-secondary" onclick="clearStudentClassLogDate()" style="padding: 0 16px; height: auto; display: flex; align-items: center;">सर्वे दिनाङ्काः (All Dates)</button>
-                        <div class="form-group" style="margin: 0; min-width: 180px;">
-                            <label class="form-label">गणः (Gana)</label>
-                            <select id="studentClassLogGana" class="form-control" style="width: auto;">
-                                <option value="">सर्वे गणाः (All Ganas)</option>
-                                <option value="तपः">तपः</option>
-                                <option value="तेजः">तेजः</option>
-                                <option value="ओजः">ओजः</option>
-                                <option value="वर्चः">वर्चः</option>
-                                <option value="प्रेयः">प्रेयः</option>
-                                <option value="श्रेयः">श्रेयः</option>
-                                <option value="भ्राजः">भ्राजः</option>
-                                <option value="यशः">यशः</option>
-                            </select>
-                        </div>
-                        <div class="form-group" style="margin: 0; min-width: 200px;">
-                            <label class="form-label">आचार्यः (Acharya)</label>
-                            <select id="studentClassLogAcharya" class="form-control" style="width: auto;">
-                                <option value="">सर्वे आचार्याः (All)</option>
-                            </select>
-                        </div>
-                    </div>
-                    
-                    <!-- Logs Table -->
-                    <div id="studentClassLogsContainer" style="overflow-x: auto;">
-                        <!-- Table rendered by JS -->
-                    </div>
-                </div>
-            </div>
-        </div>
-        
 <nav class="sidebar-nav" role="list">
             <a href="#" class="nav-item active" data-section="dashboard" role="listitem">
                 <span class="nav-icon">📝</span>
@@ -736,64 +694,6 @@
                 </div>
             </div>
             
-            <!-- 12.5. GANA DASHBOARD VIEW -->
-            <div id="ganaDashboardView" class="view-section" style="display: none;">
-                <div class="card" style="margin-bottom: 24px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
-                        <div>
-                            <h2 class="card-title" style="margin: 0;">🏫 गण-पाठोल्लेखः (Gana Class Logger)</h2>
-                            <div id="ganaDashboardHeader" style="font-size: 1rem; color: var(--text-muted); margin-top: 4px;"></div>
-                        </div>
-                        <button class="btn-danger" onclick="logoutGana()" style="padding: 10px 20px;">निःसृतः (Logout)</button>
-                    </div>
-
-                    <!-- Today's date banner -->
-                    <div id="ganaTodayBanner" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 20px; font-weight: 600; color: var(--text-dark);">
-                        📅 आजः दिनाङ्कः <span id="ganaTodayDate"></span>
-                    </div>
-
-                    <!-- Class selection -->
-                    <div class="form-group" style="margin-bottom: 20px;">
-                        <label class="form-label">विषयं वरयतु (Select Class)</label>
-                        <select id="ganaClassSelect" class="form-control" required onchange="onGanaClassChanged()">
-                            <option value="">-- पाठं चिनोतु (Select Subject-Acharya) --</option>
-                        </select>
-                        <div id="ganaScheduledTimeDisplay" style="margin-top: 10px; padding: 10px; background: #FDF8F6; border: 1px solid var(--border-medium); border-radius: var(--radius-sm); font-size: 0.9rem; color: var(--text-dark);">
-                            <strong>Scheduled Time:</strong> <span id="ganaScheduledTimeValue" style="font-family: monospace;">--</span>
-                        </div>
-                    </div>
-
-                    <!-- Actual timing form -->
-                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft); margin-bottom: 24px;">
-                        <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">अस्मिन् पाठस्य वास्तविक-समयः (Actual Timing)</h3>
-                        <form id="ganaTimingForm" class="login-form">
-                            <div class="form-group">
-                                <label class="form-label" for="ganaActualStart">प्रारम्भ-समयः (Actual Start Time) *</label>
-                                <input type="time" id="ganaActualStart" class="form-control" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label" for="ganaActualEnd">समाप्ति-समयः (Actual End Time) *</label>
-                                <input type="time" id="ganaActualEnd" class="form-control" required>
-                            </div>
-                            <div class="form-group">
-                                <label class="form-label" for="ganaRemarks">टिप्पणी (Remarks - Optional)</label>
-                                <input type="text" id="ganaRemarks" class="form-control" placeholder="उदा: विलम्बः / अनुपस्थितः / सम्यक्">
-                            </div>
-                            <button type="submit" class="btn-primary" style="width: auto; padding: 12px 24px;">लिखतु (Log Class)</button>
-                        </form>
-                    </div>
-
-                    <!-- Today's submitted entries -->
-                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft);">
-                        <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">आजे प्रविष्टानि पाठानि (Today's Logged Classes)</h3>
-                        <div id="ganaLogsList" style="display: flex; flex-direction: column; gap: 10px;">
-                            <!-- Entries injected here -->
-                            <div style="text-align: center; color: var(--text-muted); padding: 20px;">कोऽपि पाठः अद्य लिप्तः न अस्ति। (No classes logged today)</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- 10. DATA ENTRY FORM VIEW -->
 <div id="entryFormSection" class="view-section" style="display:none;">
     <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--secondary-accent); font-size: 1.6rem;"></span></h2>
@@ -1241,6 +1141,64 @@
     </main>
 </div>
 
+<!-- 12.5. GANA DASHBOARD VIEW (moved outside #appShell so it's not hidden when appShell is display:none) -->
+<div id="ganaDashboardView" class="view-section" style="display: none;">
+    <div class="card" style="margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+            <div>
+                <h2 class="card-title" style="margin: 0;">🏫 गण-पाठोल्लेखः (Gana Class Logger)</h2>
+                <div id="ganaDashboardHeader" style="font-size: 1rem; color: var(--text-muted); margin-top: 4px;"></div>
+            </div>
+            <button class="btn-danger" onclick="logoutGana()" style="padding: 10px 20px;">निःसृतः (Logout)</button>
+        </div>
+
+        <!-- Today's date banner -->
+        <div id="ganaTodayBanner" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 20px; font-weight: 600; color: var(--text-dark);">
+            📅 आजः दिनाङ्कः <span id="ganaTodayDate"></span>
+        </div>
+
+        <!-- Class selection -->
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label class="form-label">विषयं वरयतु (Select Class)</label>
+            <select id="ganaClassSelect" class="form-control" required onchange="onGanaClassChanged()">
+                <option value="">-- पाठं चिनोतु (Select Subject-Acharya) --</option>
+            </select>
+            <div id="ganaScheduledTimeDisplay" style="margin-top: 10px; padding: 10px; background: #FDF8F6; border: 1px solid var(--border-medium); border-radius: var(--radius-sm); font-size: 0.9rem; color: var(--text-dark);">
+                <strong>Scheduled Time:</strong> <span id="ganaScheduledTimeValue" style="font-family: monospace;">--</span>
+            </div>
+        </div>
+
+        <!-- Actual timing form -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft); margin-bottom: 24px;">
+            <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">अस्मिन् पाठस्य वास्तविक-समयः (Actual Timing)</h3>
+            <form id="ganaTimingForm" class="login-form">
+                <div class="form-group">
+                    <label class="form-label" for="ganaActualStart">प्रारम्भ-समयः (Actual Start Time) *</label>
+                    <input type="time" id="ganaActualStart" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="ganaActualEnd">समाप्ति-समयः (Actual End Time) *</label>
+                    <input type="time" id="ganaActualEnd" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="ganaRemarks">टिप्पणी (Remarks - Optional)</label>
+                    <input type="text" id="ganaRemarks" class="form-control" placeholder="उदा: विलम्बः / अनुपस्थितः / सम्यक्">
+                </div>
+                <button type="submit" class="btn-primary" style="width: auto; padding: 12px 24px;">लिखतु (Log Class)</button>
+            </form>
+        </div>
+
+        <!-- Today's submitted entries -->
+        <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft);">
+            <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">आजे प्रविष्टानि पाठानि (Today's Logged Classes)</h3>
+            <div id="ganaLogsList" style="display: flex; flex-direction: column; gap: 10px;">
+                <!-- Entries injected here -->
+                <div style="text-align: center; color: var(--text-muted); padding: 20px;">कोऽपि पाठः अद्य लिप्तः न अस्ति। (No classes logged today)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ============================================================
      MODALS (Existing - preserved)
      ============================================================ -->
@@ -1475,6 +1433,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=11"></script>
+<script src="script.js?v=12"></script>
 </body>
 </html>
