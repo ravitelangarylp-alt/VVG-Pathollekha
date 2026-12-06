@@ -414,16 +414,44 @@ function renderGanaDashboard() {
     const todayStr = `${yyyy}-${mm}-${dd}`;
     const dateEl = document.getElementById('ganaTodayDate');
     if (dateEl) dateEl.textContent = `${dd}/${mm}/${yyyy}`;
-    
-    // Build class list from timetable for this gana (exclude इतरकार्यम्)
-    const classSelect = document.getElementById('ganaClassSelect');
-    if (!classSelect) return;
-    
-    classSelect.innerHTML = '<option value="">-- पाठं चिनोतु (Select Subject-Acharya) --</option>';
-    
+
+    // Reset scheduled time display
+    const schedDisplay = document.getElementById('ganaScheduledTimeDisplay');
+    const schedValue = document.getElementById('ganaScheduledTimeValue');
+    if (schedDisplay) schedDisplay.style.display = 'none';
+    if (schedValue) schedValue.textContent = '--';
+
+    // Reset wheel pickers to scheduled start of day (06:00) / end (10:00) default
+    const startInput = document.getElementById('ganaActualStart');
+    const endInput = document.getElementById('ganaActualEnd');
+    if (startInput) startInput.value = '06:00';
+    if (endInput) endInput.value = '10:00';
+    initWheelPicker('start', '06:00');
+    initWheelPicker('end', '10:00');
+
+    // Reset Class Not Held checkbox
+    const notHeldCb = document.getElementById('ganaClassNotHeld');
+    if (notHeldCb) notHeldCb.checked = false;
+    toggleNotHeldUI();
+
+    // Build class cards from timetable for this gana (exclude इतरकार्यम्)
+    const cardsContainer = document.getElementById('ganaClassCardsContainer');
+    if (!cardsContainer) return;
+
+    // Build lookup of today's logged status per class key
+    const todayLogsMap = {};
+    (ganaLogsData || []).forEach(log => {
+        const logDate = normalizeSheetDate(log['दिनाङ्कः (Date)'] || log.date || '');
+        if (logDate === todayStr && log.gana === currentGana) {
+            const key = `${log['आचार्यः (Acharya)'] || log.acharya}|${log.subject || log['विषयः (Subject)']}`;
+            todayLogsMap[key] = log;
+        }
+    });
+
     const seen = new Set();
     let hasClasses = false;
-    
+    cardsContainer.innerHTML = '';
+
     for (const [acharya, classes] of Object.entries(timetableData || {})) {
         (classes || []).forEach(cls => {
             if (!cls.gana || cls.gana === 'इतरकार्यम्') return;
@@ -432,61 +460,203 @@ function renderGanaDashboard() {
             if (seen.has(key)) return;
             seen.add(key);
             hasClasses = true;
-            const option = document.createElement('option');
-            option.value = JSON.stringify({ acharya, subject: cls.subject, time: cls.time });
-            option.textContent = `${cls.subject} — ${acharya}`;
-            classSelect.appendChild(option);
+
+            const log = todayLogsMap[key];
+            let status = 'pending';
+            if (log) {
+                const desc = log['विवरणम् (Lesson Description)'] || log.description || '';
+                if (desc.includes('Class Not Held') || desc.includes('न अभवत्')) {
+                    status = 'not-held';
+                } else {
+                    status = 'logged';
+                }
+            }
+
+            const card = document.createElement('div');
+            card.className = `gana-card status-${status}`;
+            card.dataset.acharya = acharya;
+            card.dataset.subject = cls.subject;
+            card.dataset.time = cls.time || '';
+            card.onclick = () => selectGanaClassCard(card);
+
+            const statusLabel = status === 'pending' ? '⏳ अवशिष्टः' : status === 'logged' ? '✅ प्रविष्टः' : '❌ न अभवत्';
+
+            card.innerHTML = `
+                <div class="gana-card-subject">${escapeHtml(cls.subject)}</div>
+                <div class="gana-card-acharya">${escapeHtml(acharya)}</div>
+                <div class="gana-card-time">${cls.time || '—'}</div>
+                <div class="gana-card-badge">${statusLabel}</div>
+            `;
+            cardsContainer.appendChild(card);
         });
     }
-    
+
     if (!hasClasses) {
-        classSelect.innerHTML += '<option disabled>कोऽपि पाठः न अस्ति (No classes for this Gana)</option>';
+        cardsContainer.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-muted);">कोऽपि पाठः न अस्ति (No classes for this Gana)</div>';
     }
-    
-    // Reset scheduled time display
-    const schedDisplay = document.getElementById('ganaScheduledTimeDisplay');
-    const schedValue = document.getElementById('ganaScheduledTimeValue');
-    if (schedDisplay) schedDisplay.style.display = 'none';
-    if (schedValue) schedValue.textContent = '--';
-    
+
     // Render today's logs
     renderGanaLogs(todayStr);
 }
 
-function onGanaClassChanged() {
-    const classSelect = document.getElementById('ganaClassSelect');
+function selectGanaClassCard(card) {
+    // Remove active from all cards
+    document.querySelectorAll('#ganaClassCardsContainer .gana-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+
+    const acharya = card.dataset.acharya || '';
+    const subject = card.dataset.subject || '';
+    const time = card.dataset.time || '';
+
     const schedDisplay = document.getElementById('ganaScheduledTimeDisplay');
     const schedValue = document.getElementById('ganaScheduledTimeValue');
-    const actualStart = document.getElementById('ganaActualStart');
-    const actualEnd = document.getElementById('ganaActualEnd');
-    
-    if (!classSelect || !schedDisplay || !schedValue) return;
-    
-    const val = classSelect.value;
-    if (!val) {
-        schedDisplay.style.display = 'none';
-        schedValue.textContent = '--';
-        if (actualStart) actualStart.value = '';
-        if (actualEnd) actualEnd.value = '';
-        return;
+    if (schedDisplay) schedDisplay.style.display = 'block';
+    if (schedValue) schedValue.textContent = time || '--';
+
+    // Auto-set wheel pickers to scheduled start/end
+    const startInput = document.getElementById('ganaActualStart');
+    const endInput = document.getElementById('ganaActualEnd');
+    const range = parseTimeRange(time);
+    if (range && startInput && endInput) {
+        const toHHMM = (totalMin) => {
+            const h = Math.floor(totalMin / 60) % 24;
+            const m = totalMin % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        };
+        startInput.value = toHHMM(range.start);
+        endInput.value = toHHMM(range.end);
+        initWheelPicker('start', startInput.value);
+        initWheelPicker('end', endInput.value);
     }
-    
-    const cls = JSON.parse(val);
-    schedDisplay.style.display = 'block';
-    schedValue.textContent = cls.time || '--';
-    
-    // Auto-fill actual times from scheduled time as a convenience
-    if (cls.time && actualStart && actualEnd) {
-        const range = parseTimeRange(cls.time);
-        if (range) {
-            const toHHMM = (totalMin) => {
-                const h = Math.floor(totalMin / 60) % 24;
-                const m = totalMin % 60;
-                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-            };
-            if (!actualStart.value) actualStart.value = toHHMM(range.start);
-            if (!actualEnd.value) actualEnd.value = toHHMM(range.end);
-        }
+
+    // Store selected class data on the card for submission
+    card.dataset.selected = 'true';
+}
+
+/* ============================================================
+   WHEEL PICKER LOGIC
+   ============================================================ */
+let wheelActive = { start: null, end: null };
+const wheelHours = [];
+const wheelMinutes = [];
+for (let h = 1; h <= 12; h++) wheelHours.push(String(h).padStart(2, '0'));
+for (let m = 0; m < 60; m++) wheelMinutes.push(String(m).padStart(2, '0'));
+
+function initWheelPicker(type, timeValue) {
+    const scrollEl = document.getElementById(`wheelScroll${type.charAt(0).toUpperCase() + type.slice(1)}`);
+    if (!scrollEl) return;
+
+    const [hh, mm] = timeValue.split(':').map(Number);
+    const hour12 = ((hh + 11) % 12) + 1;
+    const ampm = hh >= 12 ? 'PM' : 'AM';
+
+    // Build hour items
+    let hourHtml = '';
+    wheelHours.forEach(h => {
+        const active = parseInt(h, 10) === hour12 ? 'active-wheel' : '';
+        hourHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="hour" data-value="${h}">${h}</div>`;
+    });
+    // Build minute items
+    let minHtml = '';
+    wheelMinutes.forEach(m => {
+        const active = parseInt(m, 10) === mm ? 'active-wheel' : '';
+        minHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="minute" data-value="${m}">${m}</div>`;
+    });
+    // Build am/pm items
+    let ampmHtml = '';
+    ['AM', 'PM'].forEach(a => {
+        const active = a === ampm ? 'active-wheel' : '';
+        ampmHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="ampm" data-value="${a}">${a}</div>`;
+    });
+
+    scrollEl.innerHTML = hourHtml + minHtml + ampmHtml;
+
+    // Center the active items
+    scrollEl.scrollTop = scrollEl.scrollHeight / 2 - 60;
+
+    // Click handler
+    scrollEl.onclick = (e) => {
+        const item = e.target.closest('.wheel-item');
+        if (!item) return;
+        const ftype = item.dataset.type;
+        const field = item.dataset.field;
+        const value = item.dataset.value;
+
+        // Update active states
+        scrollEl.querySelectorAll('.wheel-item').forEach(it => it.classList.remove('active-wheel'));
+        item.classList.add('active-wheel');
+
+        // Rebuild hidden input value
+        const hiddenInput = document.getElementById(`ganaActual${type.charAt(0).toUpperCase() + type.slice(1)}`);
+        if (!hiddenInput) return;
+
+        const curStart = hiddenInput.value || '06:00';
+        const [curH, curM] = curStart.split(':').map(Number);
+        let newH = curH, newM = curM, newAMPM = curH >= 12 ? 'PM' : 'AM';
+
+        if (field === 'hour') newH = parseInt(value, 10);
+        if (field === 'minute') newM = parseInt(value, 10);
+        if (field === 'ampm') newAMPM = value;
+
+        // Convert to 24h
+        let h24 = newH;
+        if (newAMPM === 'PM' && newH < 12) h24 = newH + 12;
+        if (newAMPM === 'AM' && newH === 12) h24 = 0;
+
+        hiddenInput.value = `${String(h24).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
+    };
+
+    // Mouse wheel scroll handler
+    const scrollHandler = (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 1 : -1;
+        const items = scrollEl.querySelectorAll('.wheel-item');
+        const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
+        if (activeIdx < 0) return;
+        let newIdx = activeIdx + delta;
+        if (newIdx < 0) newIdx = 0;
+        if (newIdx >= items.length) newIdx = items.length - 1;
+        items[activeIdx].classList.remove('active-wheel');
+        items[newIdx].classList.add('active-wheel');
+        items[newIdx].click();
+        scrollEl.scrollTop = items[newIdx].offsetTop - scrollEl.offsetHeight / 2 + items[newIdx].offsetHeight / 2;
+    };
+    scrollEl.removeEventListener('wheel', scrollHandler);
+    scrollEl.addEventListener('wheel', scrollHandler, { passive: false });
+}
+
+function wheelAdjust(type, dir) {
+    const scrollEl = document.getElementById(`wheelScroll${type.charAt(0).toUpperCase() + type.slice(1)}`);
+    if (!scrollEl) return;
+    const items = scrollEl.querySelectorAll('.wheel-item');
+    const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
+    if (activeIdx < 0) return;
+    let newIdx = activeIdx + dir;
+    if (newIdx < 0) newIdx = 0;
+    if (newIdx >= items.length) newIdx = items.length - 1;
+    items[activeIdx].classList.remove('active-wheel');
+    items[newIdx].classList.add('active-wheel');
+    items[newIdx].click();
+}
+
+function toggleNotHeldUI() {
+    const cb = document.getElementById('ganaClassNotHeld');
+    const startCol = document.querySelector('.time-wheel-column:nth-child(1)');
+    const endCol = document.querySelector('.time-wheel-column:nth-child(2)');
+    const startInput = document.getElementById('ganaActualStart');
+    const endInput = document.getElementById('ganaActualEnd');
+    if (!cb) return;
+    const disabled = cb.checked;
+    if (startCol) startCol.style.opacity = disabled ? '0.5' : '1';
+    if (endCol) endCol.style.opacity = disabled ? '0.5' : '1';
+    if (startInput) startInput.disabled = disabled;
+    if (endInput) endInput.disabled = disabled;
+}
+
+function initNotHeldCheckbox() {
+    const cb = document.getElementById('ganaClassNotHeld');
+    if (cb) {
+        cb.addEventListener('change', toggleNotHeldUI);
     }
 }
 
@@ -495,16 +665,21 @@ async function saveGanaLog(event) {
     
     if (!currentGana) return alert("गण सेसन लब्धः न अस्ति। कृपया पुनः प्रवेशयतु।");
     
-    const classSelect = document.getElementById('ganaClassSelect');
+    const notHeldCb = document.getElementById('ganaClassNotHeld');
     const actualStart = document.getElementById('ganaActualStart');
     const actualEnd = document.getElementById('ganaActualEnd');
     const remarks = document.getElementById('ganaRemarks');
     
-    if (!classSelect.value) return alert("कृपया पाठं चिनोतु! (Please select a class)");
-    if (!actualStart.value) return alert("कृपया प्रारम्भ-समयं लिखतु!");
-    if (!actualEnd.value) return alert("कृपया समाप्ति-समयं लिखतु!");
+    // Find active card
+    const activeCard = document.querySelector('#ganaClassCardsContainer .gana-card.active');
+    if (!activeCard) return alert("कृपया पाठं चिनोतु! (Please select a class)");
+    if (!notHeldCb.checked && (!actualStart.value || !actualEnd.value)) return alert("कृपया समयं चिनोतु! (Please select start and end time)");
     
-    const cls = JSON.parse(classSelect.value);
+    const cls = {
+        acharya: activeCard.dataset.acharya || '',
+        subject: activeCard.dataset.subject || '',
+        time: activeCard.dataset.time || ''
+    };
     
     // Today's date IST
     const now = new Date();
@@ -514,6 +689,11 @@ async function saveGanaLog(event) {
     const mm = String(istTime.getUTCMonth() + 1).padStart(2, '0');
     const dd = String(istTime.getUTCDate()).padStart(2, '0');
     const dateStr = `${yyyy}-${mm}-${dd}`;
+    
+    const isNotHeld = notHeldCb.checked;
+    const actualStartVal = isNotHeld ? 'Class Not Held' : actualStart.value;
+    const actualEndVal = isNotHeld ? 'Class Not Held' : actualEnd.value;
+    const remarksVal = isNotHeld ? 'Class Not Held' : (remarks ? remarks.value : '');
     
     const btn = event.target.querySelector('button[type="submit"]');
     const origText = btn.innerText;
@@ -528,9 +708,9 @@ async function saveGanaLog(event) {
         formData.append('acharya', cls.acharya);
         formData.append('subject', cls.subject);
         formData.append('scheduledTime', cls.time || '');
-        formData.append('actualStart', actualStart.value);
-        formData.append('actualEnd', actualEnd.value);
-        formData.append('remarks', remarks ? remarks.value : '');
+        formData.append('actualStart', actualStartVal);
+        formData.append('actualEnd', actualEndVal);
+        formData.append('remarks', remarksVal);
         
         const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
         const result = await response.text();
@@ -539,10 +719,15 @@ async function saveGanaLog(event) {
         
         if (res.status === 'success') {
             showToast('पाठ-समयं लिप्तम् अस्ति! (Class time logged!)', 'success');
-            if (actualStart) actualStart.value = '';
-            if (actualEnd) actualEnd.value = '';
-            if (remarks) remarks.value = '';
+            if (!isNotHeld) {
+                if (actualStart) actualStart.value = '';
+                if (actualEnd) actualEnd.value = '';
+                if (remarks) remarks.value = '';
+            }
+            initWheelPicker('start', '06:00');
+            initWheelPicker('end', '10:00');
             renderGanaLogs(dateStr);
+            renderGanaDashboard();
         } else {
             showToast(res.message || 'लेखनं अपफलं! (Failed to log)', 'error');
         }
@@ -567,17 +752,26 @@ function renderGanaLogs(dateStr) {
     listEl.innerHTML = '';
     
     if (todayLogs.length === 0) {
-        listEl.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">कोऽपि पाठः अद्य लिप्तः न अस्ति। (No classes logged today)</div>';
+        listEl.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">अद्य कोऽपि पाठः लिप्तः न अस्ति। (No classes logged today)</div>';
         return;
     }
     
     todayLogs.forEach(log => {
+        const desc = log['विवरणम् (Lesson Description)'] || log.description || '';
+        const isNotHeld = desc.includes('Class Not Held') || desc.includes('न अभवत्');
+        const statusClass = isNotHeld ? 'status-not-held' : 'status-logged';
+        const badgeBg = isNotHeld ? '#FFCDD2' : '#C8E6C9';
+        const badgeText = isNotHeld ? '#B71C1C' : '#1B5E20';
+        const borderColor = isNotHeld ? '#F44336' : '#4CAF50';
+        const bgColor = isNotHeld ? '#FFEBEE' : '#E8F5E9';
+
         const el = document.createElement('div');
-        el.style.background = '#FDF8F6';
-        el.style.border = '1px solid var(--border-light)';
+        el.style.background = bgColor;
+        el.style.border = `2px solid ${borderColor}`;
         el.style.borderRadius = 'var(--radius-md)';
         el.style.padding = '10px 14px';
         el.style.fontSize = '0.9rem';
+        el.style.color = isNotHeld ? '#B71C1C' : '#1B5E20';
         el.style.display = 'flex';
         el.style.justifyContent = 'space-between';
         el.style.alignItems = 'center';
@@ -586,10 +780,13 @@ function renderGanaLogs(dateStr) {
         
         el.innerHTML = `
             <div style="flex: 1; min-width: 200px;">
-                <div style="font-weight: 600; color: var(--text-dark);">${escapeHtml(log.subject || '')}</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(log.acharya || '')}</div>
+                <div style="font-weight: 700; color: inherit;">${escapeHtml(log.subject || '')}</div>
+                <div style="font-size: 0.8rem; color: inherit; opacity: 0.8;">${escapeHtml(log.acharya || '')}</div>
+                <div style="font-size: 0.7rem; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: ${badgeBg}; color: ${badgeText}; font-weight: 700; text-transform: uppercase; display: inline-block;">
+                    ${isNotHeld ? 'न अभवत्' : 'प्रविष्टः'}
+                </div>
             </div>
-            <div style="text-align: right; font-size: 0.85rem; color: var(--primary-brand); font-family: monospace;">
+            <div style="text-align: right; font-size: 0.85rem; color: inherit; font-family: monospace;">
                 <div>नियत: ${escapeHtml(log.scheduledTime || '--')}</div>
                 <div>वास्तविक: ${escapeHtml(log.actualStart || '--')} — ${escapeHtml(log.actualEnd || '--')}</div>
             </div>
@@ -604,6 +801,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (ganaForm) {
         ganaForm.addEventListener('submit', saveGanaLog);
     }
+    initNotHeldCheckbox();
 });
 async function handleCreateProfile(event) {
     event.preventDefault();

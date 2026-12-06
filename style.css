@@ -2973,6 +2973,195 @@ td {
 }
 
 /* ============================================================
+   GANA CLASS CARDS (color-coded, clickable)
+   ============================================================ */
+#ganaClassCardsContainer .gana-card {
+    background: #FFFFFF;
+    border: 2px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    font-size: 0.85rem;
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+#ganaClassCardsContainer .gana-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+    border-color: var(--secondary-accent);
+}
+
+#ganaClassCardsContainer .gana-card.active {
+    border-color: var(--primary-brand);
+    box-shadow: 0 0 0 3px rgba(139, 38, 29, 0.15);
+}
+
+/* Status badge inside card */
+.gana-card-badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-top: 4px;
+}
+
+/* Pending (amber/yellow) */
+#ganaClassCardsContainer .gana-card.status-pending {
+    background: #FFF8E1;
+    border-color: #FBC02D;
+    color: #B76E00;
+}
+#ganaClassCardsContainer .gana-card.status-pending .gana-card-badge {
+    background: #FFE082;
+    color: #B76E00;
+}
+
+/* Logged (green) */
+#ganaClassCardsContainer .gana-card.status-logged {
+    background: #E8F5E9;
+    border-color: #4CAF50;
+    color: #1B5E20;
+}
+#ganaClassCardsContainer .gana-card.status-logged .gana-card-badge {
+    background: #C8E6C9;
+    color: #1B5E20;
+}
+
+/* Not held (red) */
+#ganaClassCardsContainer .gana-card.status-not-held {
+    background: #FFEBEE;
+    border-color: #F44336;
+    color: #B71C1C;
+}
+#ganaClassCardsContainer .gana-card.status-not-held .gana-card-badge {
+    background: #FFCDD2;
+    color: #B71C1C;
+}
+
+.gana-card-subject {
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.gana-card-acharya {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.gana-card-time {
+    font-size: 0.8rem;
+    font-family: monospace;
+    color: var(--primary-brand);
+}
+
+/* ============================================================
+   TIME WHEEL PICKERS (alarm-style scrollable)
+   ============================================================ */
+.time-wheel-pair {
+    align-items: flex-start;
+}
+
+.time-wheel-column {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wheel-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--primary-brand);
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.wheel-wrap {
+    position: relative;
+    height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: #FFFFFF;
+}
+
+.wheel-up, .wheel-down {
+    width: 100%;
+    height: 32px;
+    background: var(--bg-secondary);
+    border: none;
+    color: var(--primary-brand);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease;
+}
+
+.wheel-up:hover, .wheel-down:hover {
+    background: #E0E0E0;
+}
+
+.wheel-scroll {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-medium) #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 0;
+    scroll-snap-type: y mandatory;
+}
+
+.wheel-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wheel-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.wheel-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-medium);
+    border-radius: 3px;
+}
+
+.wheel-item {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    scroll-snap-align: center;
+    transition: all 0.2s ease;
+}
+
+.wheel-item.active-wheel {
+    color: var(--primary-brand);
+    font-size: 1.3rem;
+    font-weight: 800;
+    transform: scale(1.2);
+    text-shadow: 0 0 10px rgba(139, 38, 29, 0.15);
+}
+
+/* ============================================================
    LIVE DISPLAY / SCREENSAVER STYLES
    ============================================================ */
 #liveDisplayOverlay {
