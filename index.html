@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -1406,9 +1406,9 @@
     <button onclick="exitLiveDisplay()" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #FFFFFF; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; z-index: 20;">पिदधातु (Exit)</button>
     <button onclick="exitLiveDisplay()" id="liveDisplayLoginBtn" style="position: absolute; bottom: 20px; right: 20px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #FFFFFF; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; z-index: 20;">📝 गण-पाठोल्लेखः (Login)</button>
 
-    <div id="liveDisplayContent" style="width: 92vw; max-width: 1100px; height: 85vh; max-height: 700px; display: flex; flex-direction: column; z-index: 10;">
+    <div id="liveDisplayContent" style="width: 96vw; max-width: 96vw; height: 92vh; display: flex; flex-direction: column; z-index: 10; overflow: hidden;">
         <!-- Header: Clock + Date -->
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; border-bottom: 2px solid #FFD700; background: rgba(139, 38, 29, 0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 24px; border-bottom: 2px solid #FFD700; background: rgba(139, 38, 29, 0.2);">
             <div style="display: flex; flex-direction: column; gap: 4px;">
                 <div id="liveDisplayClock" style="font-size: 3rem; font-weight: 700; letter-spacing: 2px; color: #FFD700; font-family: 'Playfair Display', serif;">--:--:--</div>
                 <div id="liveDisplayDate" style="font-size: 1.1rem; color: #FFFFFF;">IST • आजः दिनाङ्कः</div>
@@ -1422,34 +1422,34 @@
         <!-- Slides Container -->
         <div id="liveDisplaySlides" style="flex: 1; overflow: hidden; position: relative; background: #0A0A08;">
             <!-- Slide 1: Live Classes -->
-            <div class="liveDisplaySlide" id="liveSlideLiveClasses" style="display: none; padding: 30px;">
+            <div class="liveDisplaySlide" id="liveSlideLiveClasses" style="display: none; padding: 20px;">
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                     <span style="font-size: 2rem; animation: pulse 1.5s infinite;">🔴</span>
                     <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">वर्तमानाः पाठाः (Live Classes Now)</h2>
                 </div>
-                <div id="liveSlideLiveClassesList" style="display: flex; flex-direction: column; gap: 16px;">
+                <div id="liveSlideLiveClassesList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
                     <!-- Cards injected here -->
                 </div>
             </div>
 
             <!-- Slide 2: Official Notices -->
-            <div class="liveDisplaySlide" id="liveSlideNotices" style="display: none; padding: 30px;">
+            <div class="liveDisplaySlide" id="liveSlideNotices" style="display: none; padding: 20px;">
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                     <span style="font-size: 2rem;">📢</span>
                     <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">सूचना-फलकम् (Official Notices)</h2>
                 </div>
-                <div id="liveSlideNoticesList" style="display: flex; flex-direction: column; gap: 16px;">
+                <div id="liveSlideNoticesList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
                     <!-- Cards injected here -->
                 </div>
             </div>
 
             <!-- Slide 3: Upcoming Classes -->
-            <div class="liveDisplaySlide" id="liveSlideUpcoming" style="display: none; padding: 30px;">
+            <div class="liveDisplaySlide" id="liveSlideUpcoming" style="display: none; padding: 20px;">
                 <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
                     <span style="font-size: 2rem;">⏰</span>
                     <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">आगामिनः पाठाः (Upcoming Classes)</h2>
                 </div>
-                <div id="liveSlideUpcomingList" style="display: flex; flex-direction: column; gap: 16px;">
+                <div id="liveSlideUpcomingList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;">
                     <!-- Cards injected here -->
                 </div>
             </div>
@@ -1462,13 +1462,13 @@
         </div>
 
         <!-- Footer -->
-        <div style="padding: 16px 30px; border-top: 1px solid #333; background: rgba(0,0,0,0.3); font-size: 0.85rem; color: #888; text-align: center;">
-            वेदविज्ञानगुरुकुलम् • स्वचालित-प्रदर्शनम् • क्लिक् कुरु वा कुंजी-दबन् निर्गमन्तु
+        <div style="padding: 12px 24px; border-top: 1px solid #333; background: rgba(0,0,0,0.3); font-size: 0.85rem; color: #888; text-align: center;">
+            वेदविज्ञानगुरुकुलम् • स्वचालित-प्रदर्शनम् • प्रवेशाय कुत्रापि नुदतु
         </div>
     </div>
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=15"></script>
+<script src="script.js?v=16"></script>
 </body>
 </html>

@@ -7355,11 +7355,27 @@ function updateLiveDisplayClock() {
     const now = new Date();
     const istOffset = 5 * 60 + 30;
     const istTime = new Date(now.getTime() + istOffset * 60000);
-    const h = String(istTime.getUTCHours()).padStart(2, '0');
+    
+    // Sanskrit weekday names
+    const sanskritWeekdays = ['रविवासरः', 'सोमवासरः', 'मंगलवासरः', 'बुधवासरः', 'गुरुवासरः', 'शुक्रवासरः', 'शनिवासरः'];
+    const weekdayIndex = istTime.getUTCDay();
+    const sanskritWeekday = sanskritWeekdays[weekdayIndex];
+    
+    // 12-hour format with AM/PM
+    let h = istTime.getUTCHours();
+    const ampm = h < 12 ? 'AM' : 'PM';
+    const displayH = h === 0 ? 12 : h > 12 ? h - 12 : h;
     const m = String(istTime.getUTCMinutes()).padStart(2, '0');
     const s = String(istTime.getUTCSeconds()).padStart(2, '0');
-    const el = document.getElementById('liveDisplayClock');
-    if (el) el.textContent = `${h}:${m}:${s}`;
+    const dd = String(istTime.getUTCDate()).padStart(2, '0');
+    const mm = String(istTime.getUTCMonth() + 1).padStart(2, '0');
+    const yyyy = istTime.getUTCFullYear();
+    
+    const clockEl = document.getElementById('liveDisplayClock');
+    if (clockEl) clockEl.textContent = `${String(displayH).padStart(2, '0')}:${m}:${s} ${ampm}`;
+    
+    const dateEl = document.getElementById('liveDisplayDate');
+    if (dateEl) dateEl.textContent = `IST • दिनाङ्कः ${dd}/${mm}/${yyyy} (${sanskritWeekday})`;
 }
 
 function formatTimeForDisplay(timeStr) {
@@ -7414,17 +7430,17 @@ function renderLiveClassesSlide() {
             const card = document.createElement('div');
             card.style.background = 'rgba(183, 28, 28, 0.2)';
             card.style.borderLeft = '4px solid #B71C1C';
-            card.style.borderRadius = '12px';
-            card.style.padding = '20px';
+            card.style.borderRadius = '10px';
+            card.style.padding = '14px 16px';
             card.style.color = '#FFFFFF';
-            card.style.fontSize = '1.3rem';
-            card.style.lineHeight = '1.6';
+            card.style.fontSize = '1.1rem';
+            card.style.lineHeight = '1.5';
             card.innerHTML = `
-                <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
-                <div style="font-size: 1.6rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
-                <div style="font-size: 1.1rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
-                <div style="font-size: 1.1rem; color: #FFD700; margin-top: 4px;">⏰ ${c.timeFormatted}</div>
-                <div style="font-size: 0.9rem; color: #B71C1C; margin-top: 8px;">🔴 प्रचलितम् (Live Now)</div>
+                <div style="font-size: 0.75rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
+                <div style="font-size: 1.3rem; font-weight: 700; margin: 4px 0 3px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
+                <div style="font-size: 0.95rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
+                <div style="font-size: 0.95rem; color: #FFD700; margin-top: 3px;">⏰ ${c.timeFormatted}</div>
+                <div style="font-size: 0.8rem; color: #B71C1C; margin-top: 6px;">🔴 प्रचलितम् (Live Now)</div>
             `;
             listEl.appendChild(card);
         });
@@ -7432,11 +7448,11 @@ function renderLiveClassesSlide() {
         const empty = document.createElement('div');
         empty.style.textAlign = 'center';
         empty.style.color = '#FFFFFF';
-        empty.style.padding = '40px';
+        empty.style.padding = '30px';
         empty.innerHTML = `
-            <div style="font-size: 3rem; margin-bottom: 16px;">😴</div>
-            <div style="font-size: 1.6rem; font-weight: 700; color: #FFD700; margin-bottom: 8px;">अस्मिन् समये कोऽपि पाठः न प्रचलति</div>
-            <div style="font-size: 1rem; opacity: 0.8;">No class in progress right now.</div>
+            <div style="font-size: 2.5rem; margin-bottom: 12px;">😴</div>
+            <div style="font-size: 1.4rem; font-weight: 700; color: #FFD700; margin-bottom: 6px;">अस्मिन् समये कोऽपि पाठः न प्रचलति</div>
+            <div style="font-size: 0.9rem; opacity: 0.8;">No class in progress right now.</div>
         `;
         listEl.appendChild(empty);
         
@@ -7446,10 +7462,10 @@ function renderLiveClassesSlide() {
             const h = Math.floor(next.diff / 60);
             const m = next.diff % 60;
             const nextDiv = document.createElement('div');
-            nextDiv.style.marginTop = '30px';
+            nextDiv.style.marginTop = '20px';
             nextDiv.style.textAlign = 'center';
             nextDiv.style.color = '#FFD700';
-            nextDiv.style.fontSize = '1.2rem';
+            nextDiv.style.fontSize = '1.1rem';
             nextDiv.style.fontWeight = '700';
             nextDiv.innerHTML = `आगामी पाठः — ${escapeHtml(next.subject)} (${escapeHtml(next.gana)}) • ${escapeHtml(next.acharya)} (${next.diff} निमेषानन्तरम्)`;
             listEl.appendChild(nextDiv);
@@ -7474,7 +7490,7 @@ function renderNoticesSlide() {
     listEl.innerHTML = '';
     
     if (active.length === 0) {
-        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:40px; font-size:1.2rem;">कोऽपि सूचना नास्ति (No active notices)</div>';
+        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:30px; font-size:1.1rem;">कोऽपि सूचना नास्ति (No active notices)</div>';
         return;
     }
     
@@ -7482,15 +7498,15 @@ function renderNoticesSlide() {
         const card = document.createElement('div');
         card.style.background = 'rgba(255, 215, 0, 0.1)';
         card.style.border = '1px solid #FFD700';
-        card.style.borderRadius = '12px';
-        card.style.padding = '20px';
+        card.style.borderRadius = '10px';
+        card.style.padding = '14px 16px';
         card.style.color = '#FFFFFF';
-        card.style.fontSize = '1.2rem';
-        card.style.lineHeight = '1.6';
+        card.style.fontSize = '1.1rem';
+        card.style.lineHeight = '1.5';
         card.innerHTML = `
-            <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(n.Category || n.category || 'सूचना')}</div>
-            <div style="font-size: 1.5rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(n.Title || n.title || '')}</div>
-            <div style="font-size: 1rem; opacity: 0.9;">${escapeHtml(n.Message || n.description || n.Description || '')}</div>
+            <div style="font-size: 0.75rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(n.Category || n.category || 'सूचना')}</div>
+            <div style="font-size: 1.3rem; font-weight: 700; margin: 4px 0 3px 0; font-family: 'Playfair Display', serif;">${escapeHtml(n.Title || n.title || '')}</div>
+            <div style="font-size: 0.9rem; opacity: 0.9;">${escapeHtml(n.Message || n.description || n.Description || '')}</div>
         `;
         listEl.appendChild(card);
     });
@@ -7528,27 +7544,27 @@ function renderUpcomingClassesSlide() {
     listEl.innerHTML = '';
     
     if (upcoming.length === 0) {
-        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:40px; font-size:1.2rem;">आजे कोऽपि आगामिनः पाठाः नास्ति (No upcoming classes today)</div>';
+        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:30px; font-size:1.1rem;">आजे कोऽपि आगामिनः पाठाः नास्ति (No upcoming classes today)</div>';
         return;
     }
     
-    upcoming.slice(0, 6).forEach(c => {
+    upcoming.slice(0, 9).forEach(c => {
         const h = Math.floor(c.diff / 60);
         const m = c.diff % 60;
         const card = document.createElement('div');
         card.style.background = 'rgba(255, 215, 0, 0.08)';
         card.style.border = '1px solid rgba(255, 215, 0, 0.3)';
-        card.style.borderRadius = '12px';
-        card.style.padding = '20px';
+        card.style.borderRadius = '10px';
+        card.style.padding = '14px 16px';
         card.style.color = '#FFFFFF';
-        card.style.fontSize = '1.2rem';
-        card.style.lineHeight = '1.6';
+        card.style.fontSize = '1.1rem';
+        card.style.lineHeight = '1.5';
         card.innerHTML = `
-            <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
-            <div style="font-size: 1.5rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
-            <div style="font-size: 1rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
-            <div style="font-size: 1.1rem; color: #FFD700; margin-top: 4px;">⏰ ${c.timeFormatted}</div>
-            <div style="font-size: 0.95rem; color: #B71C1C; margin-top: 8px;">${h} घण्टा ${m} निमेषानन्तरम्</div>
+            <div style="font-size: 0.75rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
+            <div style="font-size: 1.3rem; font-weight: 700; margin: 4px 0 3px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
+            <div style="font-size: 0.95rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
+            <div style="font-size: 0.95rem; color: #FFD700; margin-top: 3px;">⏰ ${c.timeFormatted}</div>
+            <div style="font-size: 0.85rem; color: #B71C1C; margin-top: 6px;">${h} घण्टा ${m} निमेषानन्तरम्</div>
         `;
         listEl.appendChild(card);
     });
