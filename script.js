@@ -126,20 +126,24 @@ function updateRolePillSelection(containerSelector, role) {
 
 function handleLoginRoleChange() {
     const role = getSelectedRole();
-    const acharyaAdminFields = document.getElementById('acharyaAdminLoginFields');
+    const usernameGroup = document.getElementById('usernameGroup');
+    const pinAndLoginFields = document.getElementById('pinAndLoginFields');
     const parentComingSoon = document.getElementById('parentComingSoon');
     const ganaRoleField = document.getElementById('ganaRoleField');
     
     if (role === 'parent') {
-        if (acharyaAdminFields) acharyaAdminFields.style.display = 'none';
+        if (usernameGroup) usernameGroup.style.display = 'none';
+        if (pinAndLoginFields) pinAndLoginFields.style.display = 'none';
         if (parentComingSoon) parentComingSoon.style.display = 'block';
         if (ganaRoleField) ganaRoleField.style.display = 'none';
     } else if (role === 'gana') {
-        if (acharyaAdminFields) acharyaAdminFields.style.display = 'none';
+        if (usernameGroup) usernameGroup.style.display = 'none';
+        if (pinAndLoginFields) pinAndLoginFields.style.display = 'block';
         if (parentComingSoon) parentComingSoon.style.display = 'none';
         if (ganaRoleField) ganaRoleField.style.display = 'block';
     } else {
-        if (acharyaAdminFields) acharyaAdminFields.style.display = 'block';
+        if (usernameGroup) usernameGroup.style.display = 'block';
+        if (pinAndLoginFields) pinAndLoginFields.style.display = 'block';
         if (parentComingSoon) parentComingSoon.style.display = 'none';
         if (ganaRoleField) ganaRoleField.style.display = 'none';
     }
@@ -232,6 +236,19 @@ async function handleLogin(event) {
             const gana = ganaSelect ? ganaSelect.value.trim() : '';
             if (!gana) return alert("कृपया गणं चिनोतु! (Please select a Gana)");
             
+            // Map Gana name to Gana_Users username
+            const ganaToUsername = {
+                'तपः': 'tapas',
+                'तेजः': 'tejas',
+                'ओजः': 'ojas',
+                'वर्चः': 'varchas',
+                'प्रेयः': 'preyas',
+                'श्रेयः': 'shreyas',
+                'भ्राजः': 'bhrajas',
+                'यशः': 'yashas'
+            };
+            const ganaUsername = ganaToUsername[gana] || gana;
+            
             const btn = event.target.querySelector('button[type="submit"]');
             const origText = btn.innerText;
             btn.innerText = "प्रवेशयतु...";
@@ -240,7 +257,7 @@ async function handleLogin(event) {
             try {
                 const formData = new URLSearchParams();
                 formData.append('action', 'ganaLogin');
-                formData.append('username', username);
+                formData.append('username', ganaUsername);
                 formData.append('password', pin);
                 formData.append('gana', gana);
                 
@@ -1319,6 +1336,8 @@ function showSection(sectionId) {
         showSection('satravalokanamView');
     } else if (sectionId === 'studentProfileView') {
         renderStudentsDirectory();
+    } else if (sectionId === 'studentClassLogsView') {
+        initStudentClassLogsView();
     } else if (sectionId === 'attendanceView') {
         // Initialize month picker to current month
         const monthPicker = document.getElementById('attMonthPicker');
@@ -1420,6 +1439,131 @@ function renderStudentsDirectory() {
             </div>
         `;
     }).join('');
+}
+
+function initStudentClassLogsView() {
+    // Set default date to today (IST)
+    const dateInput = document.getElementById('studentClassLogDate');
+    if (dateInput) {
+        const now = new Date();
+        const istOffset = 5 * 60 + 30;
+        const istTime = new Date(now.getTime() + istOffset * 60000);
+        const yyyy = istTime.getUTCFullYear();
+        const mm = String(istTime.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(istTime.getUTCDate()).padStart(2, '0');
+        dateInput.value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    // Populate Acharya dropdown from timetableData
+    const acharyaSelect = document.getElementById('studentClassLogAcharya');
+    if (acharyaSelect) {
+        const acharyas = new Set();
+        Object.entries(timetableData || {}).forEach(([ach, classes]) => {
+            if (ach) acharyas.add(ach);
+        });
+        // Also add acharyas from fetchedLogs
+        (fetchedLogs || []).forEach(log => {
+            const a = log['आचार्यः (Acharya)'] || log.acharya || '';
+            if (a) acharyas.add(a);
+        });
+        acharyaSelect.innerHTML = '<option value="">सर्वे आचार्याः (All)</option>';
+        [...acharyas].sort().forEach(ach => {
+            acharyaSelect.innerHTML += `<option value="${escapeQuotes(ach)}">${escapeHtml(ach)}</option>`;
+        });
+    }
+
+    // Wire up filter change listeners
+    const dateInput2 = document.getElementById('studentClassLogDate');
+    const ganaSelect = document.getElementById('studentClassLogGana');
+    const acharyaSelect2 = document.getElementById('studentClassLogAcharya');
+    [dateInput2, ganaSelect, acharyaSelect2].forEach(el => {
+        if (el) el.addEventListener('change', renderStudentClassTimingLogs);
+    });
+
+    renderStudentClassTimingLogs();
+}
+
+function renderStudentClassTimingLogs() {
+    const container = document.getElementById('studentClassLogsContainer');
+    if (!container) return;
+
+    const dateFilter = document.getElementById('studentClassLogDate')?.value || '';
+    const ganaFilter = document.getElementById('studentClassLogGana')?.value || '';
+    const acharyaFilter = document.getElementById('studentClassLogAcharya')?.value || '';
+
+    const filteredLogs = (ganaLogsData || []).filter(log => {
+        const logDate = normalizeSheetDate(log['दिनाङ्कः (Date)'] || log.date || '');
+        if (dateFilter && logDate !== dateFilter) return false;
+        if (ganaFilter && (log.gana || '') !== ganaFilter) return false;
+        if (acharyaFilter && (log['आचार्यः (Acharya)'] || log.acharya || '') !== acharyaFilter) return false;
+        return true;
+    });
+
+    if (filteredLogs.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                <div style="font-size: 3rem; margin-bottom: 16px;">📝</div>
+                <p style="font-size: 1.1rem;">कोऽपि पाठोल्लेखः न लब्धः (No class timing logs found)</p>
+                <p style="font-size: 0.9rem; margin-top: 8px;">फिल्टर परिवर्तयतु वा नूतनं प्रवेशम् गमयतु।</p>
+            </div>
+        `;
+        return;
+    }
+
+    // Sort by date desc, then by gana
+    filteredLogs.sort((a, b) => {
+        const dateA = normalizeSheetDate(a['दिनाङ्कः (Date)'] || a.date || '');
+        const dateB = normalizeSheetDate(b['दिनाङ्कः (Date)'] || b.date || '');
+        if (dateA !== dateB) return dateB.localeCompare(dateA);
+        return (a.gana || '').localeCompare(b.gana || '');
+    });
+
+    let html = `<table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+        <thead>
+            <tr style="background: var(--bg-secondary); color: var(--primary-brand); font-weight: 700; text-align: left;">
+                <th style="padding: 10px; border: 1px solid var(--border-light);">दिनाङ्कः (Date)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light);">गणः (Gana)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light);">विषयः (Subject)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light);">आचार्यः (Acharya)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light); text-align: center;">नियत-समयः (Scheduled)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light); text-align: center;">वास्तविक-आरम्भः — अन्तः (Actual)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light);">टिप्पणी (Remarks)</th>
+            </tr>
+        </thead>
+        <tbody>`;
+
+    filteredLogs.forEach(log => {
+        const logDate = normalizeSheetDate(log['दिनाङ्कः (Date)'] || log.date || '');
+        const formattedDate = logDate ? `${logDate.substring(8,10)}/${logDate.substring(5,7)}/${logDate.substring(0,4)}` : '—';
+        const gana = log.gana || '—';
+        const subject = log.subject || '—';
+        const acharya = log['आचार्यः (Acharya)'] || log.acharya || '—';
+        const scheduledTime = log.scheduledTime || '—';
+        const actualStart = log.actualStart || '—';
+        const actualEnd = log.actualEnd || '—';
+        const remarks = log.remarks || log.description || '—';
+
+        html += `
+            <tr style="border-bottom: 1px solid var(--border-light);">
+                <td style="padding: 10px; border: 1px solid var(--border-light); font-weight: 600; color: var(--primary-brand);">${escapeHtml(formattedDate)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light);">${escapeHtml(gana)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light);">${escapeHtml(subject)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light);">${escapeHtml(acharya)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light); text-align: center; font-family: monospace;">${escapeHtml(scheduledTime)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light); text-align: center; font-family: monospace; color: var(--secondary-accent);">${escapeHtml(actualStart)} — ${escapeHtml(actualEnd)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light); font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(remarks)}</td>
+            </tr>
+        `;
+    });
+
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+}
+
+function clearStudentClassLogDate() {
+    const dateInput = document.getElementById('studentClassLogDate');
+    if (dateInput) dateInput.value = '';
+    renderStudentClassTimingLogs();
 }
 
 function calculateStudentAttendance(studentName, gana, vedapatha) {

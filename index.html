@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -79,23 +79,26 @@
                     </div>
                 </div>
                 
-                <!-- Acharya/Admin Login Fields -->
-                <div id="acharyaAdminLoginFields">
-                    <div class="form-group" id="usernameGroup">
+                <!-- Username input (hidden for Gana role) -->
+                <div id="usernameGroup" style="display: block;">
+                    <div class="form-group">
                         <label class="form-label" for="loginUsername">नाम / प्रयोक्तानाम (Name / Username)</label>
                         <input type="text" id="loginUsername" class="form-control" placeholder="Username (e.g., ravi, admin)" required autocomplete="username">
                     </div>
-                    
-                    <div class="form-group" id="pinGroup">
+                </div>
+                
+                <!-- Password + Login (always visible) -->
+                <div id="pinAndLoginFields" style="display: block;">
+                    <div class="form-group">
                         <label class="form-label" for="loginPin">पिन / कूटशब्द (PIN / Password)</label>
                         <input type="password" id="loginPin" class="form-control" placeholder="Phone Number / Password" required autocomplete="current-password">
                     </div>
                     
-<button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Login)</button>
-                <button type="button" class="btn-outline" id="liveDisplayBtn" style="width: 100%; margin-top: 10px; padding: 14px 24px; font-size: 1rem; background: #2C1414; color: #FFD700; border-color: #FFD700;" onclick="toggleLiveDisplay()">
-                    🖥️ लाइव-प्रदर्शनम् (Live Display)
-                </button>
-            </div>
+                    <button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Login)</button>
+                    <button type="button" class="btn-outline" id="liveDisplayBtn" style="width: 100%; margin-top: 10px; padding: 14px 24px; font-size: 1rem; background: #2C1414; color: #FFD700; border-color: #FFD700;" onclick="toggleLiveDisplay()">
+                        🖥️ लाइव-प्रदर्शनम् (Live Display)
+                    </button>
+                </div>
                 
                 <!-- Parent Portal Coming Soon -->
                 <div id="parentComingSoon" class="coming-soon-card" style="display: none; text-align: center; padding: 40px 20px;">
@@ -195,6 +198,47 @@
                 <div class="logo-text">
                     <h2 class="sidebar-title-sanskrit">वेदविज्ञानगुरुकुलम्</h2>
                     <p class="sidebar-subtitle">शैक्षणिक-पोर्टल्</p>
+</div>
+            </div>
+            
+            <!-- STUDENT CLASS TIMING LOGS VIEW (छात्राणां पाठोल्लेखः) -->
+            <div id="studentClassLogsView" class="view-section" style="display: none;">
+                <div class="card">
+                    <h2 class="card-title" style="margin: 0 0 20px 0;">📝 छात्राणां पाठोल्लेखः (Student Class Timing Logs)</h2>
+                    
+                    <!-- Filters -->
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; background: var(--bg-secondary); padding: 16px; border-radius: 12px; border: 1px solid var(--border-light);">
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">दिनाङ्कः (Date)</label>
+                            <input type="date" id="studentClassLogDate" class="form-control" style="width: auto;">
+                        </div>
+                        <button type="button" class="btn-primary btn-secondary" onclick="clearStudentClassLogDate()" style="padding: 0 16px; height: auto; display: flex; align-items: center;">सर्वे दिनाङ्काः (All Dates)</button>
+                        <div class="form-group" style="margin: 0; min-width: 180px;">
+                            <label class="form-label">गणः (Gana)</label>
+                            <select id="studentClassLogGana" class="form-control" style="width: auto;">
+                                <option value="">सर्वे गणाः (All Ganas)</option>
+                                <option value="तपः">तपः</option>
+                                <option value="तेजः">तेजः</option>
+                                <option value="ओजः">ओजः</option>
+                                <option value="वर्चः">वर्चः</option>
+                                <option value="प्रेयः">प्रेयः</option>
+                                <option value="श्रेयः">श्रेयः</option>
+                                <option value="भ्राजः">भ्राजः</option>
+                                <option value="यशः">यशः</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin: 0; min-width: 200px;">
+                            <label class="form-label">आचार्यः (Acharya)</label>
+                            <select id="studentClassLogAcharya" class="form-control" style="width: auto;">
+                                <option value="">सर्वे आचार्याः (All)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Logs Table -->
+                    <div id="studentClassLogsContainer" style="overflow-x: auto;">
+                        <!-- Table rendered by JS -->
+                    </div>
                 </div>
             </div>
         </div>
@@ -239,6 +283,10 @@
             <a href="#" class="nav-item" data-section="acharyaProfileView" role="listitem">
                 <span class="nav-icon">👤</span>
                 <span class="nav-label">आचार्य-विवरणम्</span>
+            </a>
+            <a href="#" class="nav-item" data-section="studentClassLogsView" role="listitem">
+                <span class="nav-icon">📝</span>
+                <span class="nav-label">छात्राणां पाठोल्लेखः</span>
             </a>
         </nav>
         
@@ -1149,6 +1197,46 @@
                 </div>
             </div>
             
+            <!-- STUDENT CLASS TIMING LOGS VIEW (छात्राणां पाठोल्लेखः) -->
+            <div id="studentClassLogsView" class="view-section" style="display: none;">
+                <div class="card">
+                    <h2 class="card-title" style="margin: 0 0 20px 0;">📝 छात्राणां पाठोल्लेखः (Student Class Timing Logs)</h2>
+                    
+                    <!-- Filters -->
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; background: var(--bg-secondary); padding: 16px; border-radius: 12px; border: 1px solid var(--border-light);">
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">दिनाङ्कः (Date)</label>
+                            <input type="date" id="studentClassLogDate" class="form-control" style="width: auto;">
+                        </div>
+                        <button type="button" class="btn-primary btn-secondary" onclick="clearStudentClassLogDate()" style="padding: 0 16px; height: auto; display: flex; align-items: center;">सर्वे दिनाङ्काः (All Dates)</button>
+                        <div class="form-group" style="margin: 0; min-width: 180px;">
+                            <label class="form-label">गणः (Gana)</label>
+                            <select id="studentClassLogGana" class="form-control" style="width: auto;">
+                                <option value="">सर्वे गणाः (All Ganas)</option>
+                                <option value="तपः">तपः</option>
+                                <option value="तेजः">तेजः</option>
+                                <option value="ओजः">ओजः</option>
+                                <option value="वर्चः">वर्चः</option>
+                                <option value="प्रेयः">प्रेयः</option>
+                                <option value="श्रेयः">श्रेयः</option>
+                                <option value="भ्राजः">भ्राजः</option>
+                                <option value="यशः">यशः</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin: 0; min-width: 200px;">
+                            <label class="form-label">आचार्यः (Acharya)</label>
+                            <select id="studentClassLogAcharya" class="form-control" style="width: auto;">
+                                <option value="">सर्वे आचार्याः (All)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- Logs Table -->
+                    <div id="studentClassLogsContainer" style="overflow-x: auto;">
+                        <!-- Table rendered by JS -->
+                    </div>
+                </div>
+            </div>
         </div>
     </main>
 </div>
@@ -1387,6 +1475,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=10"></script>
+<script src="script.js?v=11"></script>
 </body>
 </html>
