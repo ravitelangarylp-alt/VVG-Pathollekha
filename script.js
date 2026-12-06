@@ -543,90 +543,104 @@ for (let h = 1; h <= 12; h++) wheelHours.push(String(h).padStart(2, '0'));
 for (let m = 0; m < 60; m++) wheelMinutes.push(String(m).padStart(2, '0'));
 
 function initWheelPicker(type, timeValue) {
-    const scrollEl = document.getElementById(`wheelScroll${type.charAt(0).toUpperCase() + type.slice(1)}`);
-    if (!scrollEl) return;
-
     const [hh, mm] = timeValue.split(':').map(Number);
     const hour12 = ((hh + 11) % 12) + 1;
     const ampm = hh >= 12 ? 'PM' : 'AM';
 
-    // Build hour items
-    let hourHtml = '';
-    wheelHours.forEach(h => {
-        const active = parseInt(h, 10) === hour12 ? 'active-wheel' : '';
-        hourHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="hour" data-value="${h}">${h}</div>`;
+    // Initialize each column separately with its own scroll container
+    ['hour', 'minute', 'ampm'].forEach(field => {
+        const prefix = type.charAt(0).toUpperCase() + type.slice(1);
+        const fieldPrefix = field.charAt(0).toUpperCase() + field.slice(1);
+        const scrollEl = document.getElementById(`wheelScroll${prefix}${fieldPrefix}`);
+        if (!scrollEl) return;
+
+        let items = [];
+        if (field === 'hour') {
+            items = wheelHours.map(h => ({ value: h, active: parseInt(h, 10) === hour12 }));
+        } else if (field === 'minute') {
+            items = wheelMinutes.map(m => ({ value: m, active: parseInt(m, 10) === mm }));
+        } else {
+            items = ['AM', 'PM'].map(a => ({ value: a, active: a === ampm }));
+        }
+
+        scrollEl.innerHTML = items.map(it => 
+            `<div class="wheel-item ${it.active ? 'active-wheel' : ''}" data-type="${type}" data-field="${field}" data-value="${it.value}">${it.value}</div>`
+        ).join('');
+
+        // Center the active item
+        const activeItem = scrollEl.querySelector('.active-wheel');
+        if (activeItem) {
+            scrollEl.scrollTop = activeItem.offsetTop - scrollEl.offsetHeight / 2 + activeItem.offsetHeight / 2;
+        }
+
+        // Click handler for this column
+        scrollEl.onclick = (e) => {
+            const item = e.target.closest('.wheel-item');
+            if (!item) return;
+            
+            // Update active states within this scroll container
+            scrollEl.querySelectorAll('.wheel-item').forEach(it => it.classList.remove('active-wheel'));
+            item.classList.add('active-wheel');
+
+            // Rebuild hidden input value
+            updateHiddenInput(type);
+        };
+
+        // Mouse wheel scroll handler for this column
+        const scrollHandler = (ev) => {
+            ev.preventDefault();
+            const delta = ev.deltaY > 0 ? 1 : -1;
+            const items = scrollEl.querySelectorAll('.wheel-item');
+            const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
+            if (activeIdx < 0) return;
+            let newIdx = activeIdx + delta;
+            if (newIdx < 0) newIdx = 0;
+            if (newIdx >= items.length) newIdx = items.length - 1;
+            items[activeIdx].classList.remove('active-wheel');
+            items[newIdx].classList.add('active-wheel');
+            items[newIdx].click();
+            scrollEl.scrollTop = items[newIdx].offsetTop - scrollEl.offsetHeight / 2 + items[newIdx].offsetHeight / 2;
+        };
+        scrollEl.removeEventListener('wheel', scrollHandler);
+        scrollEl.addEventListener('wheel', scrollHandler, { passive: false });
     });
-    // Build minute items
-    let minHtml = '';
-    wheelMinutes.forEach(m => {
-        const active = parseInt(m, 10) === mm ? 'active-wheel' : '';
-        minHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="minute" data-value="${m}">${m}</div>`;
-    });
-    // Build am/pm items
-    let ampmHtml = '';
-    ['AM', 'PM'].forEach(a => {
-        const active = a === ampm ? 'active-wheel' : '';
-        ampmHtml += `<div class="wheel-item ${active}" data-type="${type}" data-field="ampm" data-value="${a}">${a}</div>`;
-    });
 
-    scrollEl.innerHTML = hourHtml + minHtml + ampmHtml;
-
-    // Center the active items
-    scrollEl.scrollTop = scrollEl.scrollHeight / 2 - 60;
-
-    // Click handler
-    scrollEl.onclick = (e) => {
-        const item = e.target.closest('.wheel-item');
-        if (!item) return;
-        const ftype = item.dataset.type;
-        const field = item.dataset.field;
-        const value = item.dataset.value;
-
-        // Update active states
-        scrollEl.querySelectorAll('.wheel-item').forEach(it => it.classList.remove('active-wheel'));
-        item.classList.add('active-wheel');
-
-        // Rebuild hidden input value
-        const hiddenInput = document.getElementById(`ganaActual${type.charAt(0).toUpperCase() + type.slice(1)}`);
-        if (!hiddenInput) return;
-
-        const curStart = hiddenInput.value || '06:00';
-        const [curH, curM] = curStart.split(':').map(Number);
-        let newH = curH, newM = curM, newAMPM = curH >= 12 ? 'PM' : 'AM';
-
-        if (field === 'hour') newH = parseInt(value, 10);
-        if (field === 'minute') newM = parseInt(value, 10);
-        if (field === 'ampm') newAMPM = value;
-
-        // Convert to 24h
-        let h24 = newH;
-        if (newAMPM === 'PM' && newH < 12) h24 = newH + 12;
-        if (newAMPM === 'AM' && newH === 12) h24 = 0;
-
-        hiddenInput.value = `${String(h24).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
-    };
-
-    // Mouse wheel scroll handler
-    const scrollHandler = (e) => {
-        e.preventDefault();
-        const delta = e.deltaY > 0 ? 1 : -1;
-        const items = scrollEl.querySelectorAll('.wheel-item');
-        const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
-        if (activeIdx < 0) return;
-        let newIdx = activeIdx + delta;
-        if (newIdx < 0) newIdx = 0;
-        if (newIdx >= items.length) newIdx = items.length - 1;
-        items[activeIdx].classList.remove('active-wheel');
-        items[newIdx].classList.add('active-wheel');
-        items[newIdx].click();
-        scrollEl.scrollTop = items[newIdx].offsetTop - scrollEl.offsetHeight / 2 + items[newIdx].offsetHeight / 2;
-    };
-    scrollEl.removeEventListener('wheel', scrollHandler);
-    scrollEl.addEventListener('wheel', scrollHandler, { passive: false });
+    // Update hidden input and duration badge
+    updateHiddenInput(type);
 }
 
-function wheelAdjust(type, dir) {
-    const scrollEl = document.getElementById(`wheelScroll${type.charAt(0).toUpperCase() + type.slice(1)}`);
+function updateHiddenInput(type) {
+    const hiddenInput = document.getElementById(`ganaActual${type.charAt(0).toUpperCase() + type.slice(1)}`);
+    if (!hiddenInput) return;
+
+    const prefix = type.charAt(0).toUpperCase() + type.slice(1);
+    const hourEl = document.getElementById(`wheelScroll${prefix}Hour`);
+    const minEl = document.getElementById(`wheelScroll${prefix}Minute`);
+    const ampmEl = document.getElementById(`wheelScroll${prefix}AmPm`);
+
+    const getActiveValue = (el) => {
+        const item = el.querySelector('.active-wheel');
+        return item ? item.dataset.value : null;
+    };
+
+    const h = getActiveValue(hourEl);
+    const m = getActiveValue(minEl);
+    const a = getActiveValue(ampmEl);
+
+    if (!h || !m || !a) return;
+
+    let h24 = parseInt(h, 10);
+    if (a === 'PM' && h24 < 12) h24 += 12;
+    if (a === 'AM' && h24 === 12) h24 = 0;
+
+    hiddenInput.value = `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    updateDurationBadge();
+}
+
+function wheelAdjustCol(type, field, dir) {
+    const prefix = type.charAt(0).toUpperCase() + type.slice(1);
+    const fieldPrefix = field.charAt(0).toUpperCase() + field.slice(1);
+    const scrollEl = document.getElementById(`wheelScroll${prefix}${fieldPrefix}`);
     if (!scrollEl) return;
     const items = scrollEl.querySelectorAll('.wheel-item');
     const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
@@ -637,6 +651,51 @@ function wheelAdjust(type, dir) {
     items[activeIdx].classList.remove('active-wheel');
     items[newIdx].classList.add('active-wheel');
     items[newIdx].click();
+}
+
+/* ============================================================
+   CLASS DURATION CALCULATION
+   ============================================================ */
+function calculateDuration(startStr, endStr) {
+    if (!startStr || !endStr) return '—';
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    const startMin = sh * 60 + sm;
+    const endMin = eh * 60 + em;
+    let diff = endMin - startMin;
+    if (diff < 0) diff += 24 * 60; // overnight
+    if (diff <= 0) return '—';
+    
+    const hours = Math.floor(diff / 60);
+    const mins = diff % 60;
+    if (hours > 0) {
+        return `${hours} घण्टा ${mins} निमेषाः (${diff} mins)`;
+    }
+    return `${mins} निमेषाः (${diff} mins)`;
+}
+
+function updateDurationBadge() {
+    const notHeldCb = document.getElementById('ganaClassNotHeld');
+    const startInput = document.getElementById('ganaActualStart');
+    const endInput = document.getElementById('ganaActualEnd');
+    const durationValue = document.getElementById('durationValue');
+    
+    if (!durationValue) return;
+    
+    if (notHeldCb && notHeldCb.checked) {
+        durationValue.textContent = '0 निमेषाः (0 mins)';
+        return;
+    }
+    
+    const start = startInput ? startInput.value : '';
+    const end = endInput ? endInput.value : '';
+    
+    if (!start || !end) {
+        durationValue.textContent = '—';
+        return;
+    }
+    
+    durationValue.textContent = calculateDuration(start, end);
 }
 
 function toggleNotHeldUI() {
@@ -710,6 +769,8 @@ async function saveGanaLog(event) {
         formData.append('scheduledTime', cls.time || '');
         formData.append('actualStart', actualStartVal);
         formData.append('actualEnd', actualEndVal);
+        const durationStr = calculateDuration(actualStartVal, actualEndVal);
+        formData.append('duration', durationStr);
         formData.append('remarks', remarksVal);
         
         const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
@@ -789,6 +850,8 @@ function renderGanaLogs(dateStr) {
             <div style="text-align: right; font-size: 0.85rem; color: inherit; font-family: monospace;">
                 <div>नियत: ${escapeHtml(log.scheduledTime || '--')}</div>
                 <div>वास्तविक: ${escapeHtml(log.actualStart || '--')} — ${escapeHtml(log.actualEnd || '--')}</div>
+                <div style="margin-top: 4px;">⏱️ अवधिः: ${escapeHtml(log.duration || calculateDuration(log.actualStart || '', log.actualEnd || ''))}</div>
+            </div>
             </div>
         `;
         listEl.appendChild(el);
@@ -1742,6 +1805,7 @@ function renderStudentClassTimingLogs() {
                 <th style="padding: 10px; border: 1px solid var(--border-light);">आचार्यः (Acharya)</th>
                 <th style="padding: 10px; border: 1px solid var(--border-light); text-align: center;">नियत-समयः (Scheduled)</th>
                 <th style="padding: 10px; border: 1px solid var(--border-light); text-align: center;">वास्तविक-आरम्भः — अन्तः (Actual)</th>
+                <th style="padding: 10px; border: 1px solid var(--border-light); text-align: center;">अवधिः (Duration)</th>
                 <th style="padding: 10px; border: 1px solid var(--border-light);">टिप्पणी (Remarks)</th>
             </tr>
         </thead>
@@ -1766,6 +1830,7 @@ function renderStudentClassTimingLogs() {
                 <td style="padding: 10px; border: 1px solid var(--border-light);">${escapeHtml(acharya)}</td>
                 <td style="padding: 10px; border: 1px solid var(--border-light); text-align: center; font-family: monospace;">${escapeHtml(scheduledTime)}</td>
                 <td style="padding: 10px; border: 1px solid var(--border-light); text-align: center; font-family: monospace; color: var(--secondary-accent);">${escapeHtml(actualStart)} — ${escapeHtml(actualEnd)}</td>
+                <td style="padding: 10px; border: 1px solid var(--border-light); text-align: center; font-family: monospace; font-size: 0.85rem; color: var(--primary-brand);">${escapeHtml(log.duration || calculateDuration(actualStart, actualEnd))}</td>
                 <td style="padding: 10px; border: 1px solid var(--border-light); font-size: 0.85rem; color: var(--text-muted);">${escapeHtml(remarks)}</td>
             </tr>
         `;

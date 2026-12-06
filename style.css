@@ -3084,9 +3084,15 @@ td {
     letter-spacing: 0.03em;
 }
 
-.wheel-wrap {
-    position: relative;
+.wheel-columns {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
     height: 150px;
+}
+
+.wheel-column {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3094,6 +3100,7 @@ td {
     border-radius: var(--radius-md);
     overflow: hidden;
     background: #FFFFFF;
+    width: 70px;
 }
 
 .wheel-up, .wheel-down {
@@ -3124,7 +3131,7 @@ td {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 24px 0;
+    padding: 12px 0;
     scroll-snap-type: y mandatory;
 }
 
