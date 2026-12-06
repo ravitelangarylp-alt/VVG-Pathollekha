@@ -128,13 +128,20 @@ function handleLoginRoleChange() {
     const role = getSelectedRole();
     const acharyaAdminFields = document.getElementById('acharyaAdminLoginFields');
     const parentComingSoon = document.getElementById('parentComingSoon');
+    const ganaRoleField = document.getElementById('ganaRoleField');
     
     if (role === 'parent') {
         if (acharyaAdminFields) acharyaAdminFields.style.display = 'none';
         if (parentComingSoon) parentComingSoon.style.display = 'block';
+        if (ganaRoleField) ganaRoleField.style.display = 'none';
+    } else if (role === 'gana') {
+        if (acharyaAdminFields) acharyaAdminFields.style.display = 'none';
+        if (parentComingSoon) parentComingSoon.style.display = 'none';
+        if (ganaRoleField) ganaRoleField.style.display = 'block';
     } else {
         if (acharyaAdminFields) acharyaAdminFields.style.display = 'block';
         if (parentComingSoon) parentComingSoon.style.display = 'none';
+        if (ganaRoleField) ganaRoleField.style.display = 'none';
     }
 }
 
@@ -219,6 +226,46 @@ async function handleLogin(event) {
             initializeApp();
             document.getElementById('floatingAskAiBtn').style.display = 'block';
             document.getElementById('floatingLiveBtn').style.display = 'block';
+        } else if (role === 'gana') {
+            // Gana login
+            const ganaSelect = document.getElementById('ganaRoleSelect');
+            const gana = ganaSelect ? ganaSelect.value.trim() : '';
+            if (!gana) return alert("कृपया गणं चिनोतु! (Please select a Gana)");
+            
+            const btn = event.target.querySelector('button[type="submit"]');
+            const origText = btn.innerText;
+            btn.innerText = "प्रवेशयतु...";
+            btn.disabled = true;
+            
+            try {
+                const formData = new URLSearchParams();
+                formData.append('action', 'ganaLogin');
+                formData.append('username', username);
+                formData.append('password', pin);
+                formData.append('gana', gana);
+                
+                const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+                const result = await response.text();
+                let res;
+                try { res = JSON.parse(result); } catch (e) { res = { status: 'error', message: result }; }
+                
+                if (res.status === 'success' && res.gana) {
+                    isGana = true;
+                    currentGana = res.gana;
+                    currentLoggedIn = res.username || username;
+                    saveSession({ name: currentLoggedIn, role: 'gana', gana: currentGana, timestamp: Date.now() });
+                    hideLoginGateway();
+                    showGanaDashboard();
+                } else {
+                    alert(res.message || "गण-प्रमुखः प्रवेशे दोषः जातः। (Gana login failed)");
+                }
+            } catch (e) {
+                console.error("Gana login error:", e);
+                alert("नेटवर्क-दोषः। कृपया पुनः प्रयत्नतु। (Network error)");
+            } finally {
+                btn.innerText = origText;
+                btn.disabled = false;
+            }
         }
     } catch (e) {
         console.error("Login error:", e);
@@ -6749,6 +6796,7 @@ function enterLiveDisplay() {
     
     liveDisplayActive = true;
     overlay.style.display = 'flex';
+    overlay.style.pointerEvents = 'auto';
     
     // Start clock
     updateLiveDisplayClock();
@@ -6782,7 +6830,10 @@ function exitLiveDisplay() {
     stopLiveDisplayIdle();
     
     const overlay = document.getElementById('liveDisplayOverlay');
-    if (overlay) overlay.style.display = 'none';
+    if (overlay) {
+        overlay.style.display = 'none';
+        overlay.style.pointerEvents = 'none';
+    }
     
     // Return to login/gana screen
     showLoginGateway();

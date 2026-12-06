@@ -292,9 +292,9 @@ h4 { font-size: 1.25rem; }
 }
 
 .role-pills {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
 }
 
 .role-pill {
@@ -2977,6 +2977,7 @@ td {
    ============================================================ */
 #liveDisplayOverlay {
     font-family: 'Tiro Devanagari Sanskrit', 'Playfair Display', serif;
+    pointer-events: none;
 }
 
 #liveDisplayOverlay .liveDisplaySlide {

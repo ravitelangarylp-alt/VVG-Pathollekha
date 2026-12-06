@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -34,7 +34,6 @@
         <div class="login-tabs" role="tablist">
             <button role="tab" class="login-tab active" data-tab="login" aria-selected="true">प्रवेशः (Login)</button>
             <button role="tab" class="login-tab" data-tab="create" aria-selected="false">नूतन-प्रोफैल् निर्माणम् (Create Profile)</button>
-            <button role="tab" class="login-tab" data-tab="gana" aria-selected="false">गण-प्रमुखः (Gana Pramukha)</button>
         </div>
         
         <!-- LOGIN FORM -->
@@ -55,6 +54,28 @@
                             <input type="radio" name="role" value="parent" aria-label="Parent">
                             <span>पालकः (Parent)</span>
                         </label>
+<label class="role-pill" data-role="gana">
+                            <input type="radio" name="role" value="gana" aria-label="Gana Pramukha">
+                            <span>गण-प्रमुखः (Gana)</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Gana Select (shown only when Gana role is selected) -->
+                <div id="ganaRoleField" style="display: none;">
+                    <div class="form-group">
+                        <label class="form-label">गणः (Gana Name)</label>
+                        <select id="ganaRoleSelect" class="form-control" required>
+                            <option value="">-- गणं चिनोतु (Select Gana) --</option>
+                            <option value="तपः">तपः (Tapah)</option>
+                            <option value="तेजः">तेजः (Tejah)</option>
+                            <option value="ओजः">ओजः (Ojah)</option>
+                            <option value="वर्चः">वर्चः (Varchah)</option>
+                            <option value="प्रेयः">प्रेयः (Preyah)</option>
+                            <option value="श्रेयः">श्रेयः (Shreyah)</option>
+                            <option value="भ्राजः">भ्राजः (Bhrajah)</option>
+                            <option value="यशः">यशः (Yashah)</option>
+                        </select>
                     </div>
                 </div>
                 
@@ -70,8 +91,11 @@
                         <input type="password" id="loginPin" class="form-control" placeholder="Phone Number / Password" required autocomplete="current-password">
                     </div>
                     
-                    <button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Login)</button>
-                </div>
+<button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Login)</button>
+                <button type="button" class="btn-outline" id="liveDisplayBtn" style="width: 100%; margin-top: 10px; padding: 14px 24px; font-size: 1rem; background: #2C1414; color: #FFD700; border-color: #FFD700;" onclick="toggleLiveDisplay()">
+                    🖥️ लाइव-प्रदर्शनम् (Live Display)
+                </button>
+            </div>
                 
                 <!-- Parent Portal Coming Soon -->
                 <div id="parentComingSoon" class="coming-soon-card" style="display: none; text-align: center; padding: 40px 20px;">
@@ -154,13 +178,6 @@
                 <button type="submit" class="btn-primary btn-login-submit" style="width: 100%; background: var(--secondary-accent);">प्रोफैल् निर्माणम् (Create Profile)</button>
                 <p class="create-note">प्रोफैल् निर्माणानन्तरम् प्रशासकस्य अनुमोदनम् अपेक्षितम्। (Admin approval required after profile creation)</p>
             </form>
-            
-            <!-- Live Display Button (Office Screensaver) -->
-            <div style="margin-top: 24px; text-align: center; padding-top: 20px; border-top: 1px solid var(--border-light);">
-                <button class="btn-outline" id="liveDisplayBtn" style="width: 100%; padding: 14px 24px; font-size: 1rem; background: #2C1414; color: #FFD700; border-color: #FFD700;" onclick="toggleLiveDisplay()">
-                    🖥️ लाइव-प्रदर्शनम् (Live Display)
-                </button>
-            </div>
         </div>
     </div>
 </div>
@@ -1370,6 +1387,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=8"></script>
+<script src="script.js?v=9"></script>
 </body>
 </html>
