@@ -421,13 +421,13 @@ function renderGanaDashboard() {
     if (schedDisplay) schedDisplay.style.display = 'none';
     if (schedValue) schedValue.textContent = '--';
 
-    // Reset wheel pickers to scheduled start of day (06:00) / end (10:00) default
+    // Reset digital time pickers to scheduled start of day (06:00) / end (10:00) default
     const startInput = document.getElementById('ganaActualStart');
     const endInput = document.getElementById('ganaActualEnd');
     if (startInput) startInput.value = '06:00';
     if (endInput) endInput.value = '10:00';
-    initWheelPicker('start', '06:00');
-    initWheelPicker('end', '10:00');
+    initTimePicker('start', '06:00');
+    initTimePicker('end', '10:00');
 
     // Reset Class Not Held checkbox
     const notHeldCb = document.getElementById('ganaClassNotHeld');
@@ -525,8 +525,8 @@ function selectGanaClassCard(card) {
         };
         startInput.value = toHHMM(range.start);
         endInput.value = toHHMM(range.end);
-        initWheelPicker('start', startInput.value);
-        initWheelPicker('end', endInput.value);
+        initTimePicker('start', startInput.value);
+        initTimePicker('end', endInput.value);
     }
 
     // Store selected class data on the card for submission
@@ -534,182 +534,150 @@ function selectGanaClassCard(card) {
 }
 
 /* ============================================================
-   WHEEL PICKER LOGIC
+   DIGITAL CLOCK TIME PICKER LOGIC
    ============================================================ */
-let wheelActive = { start: null, end: null };
-const wheelHours = [];
-const wheelMinutes = [];
-for (let h = 1; h <= 12; h++) wheelHours.push(String(h).padStart(2, '0'));
-for (let m = 0; m < 60; m++) wheelMinutes.push(String(m).padStart(2, '0'));
+const timePickerHours = [];
+const timePickerMinutes = [];
+for (let h = 1; h <= 12; h++) timePickerHours.push(String(h).padStart(2, '0'));
+for (let m = 0; m < 60; m++) timePickerMinutes.push(String(m).padStart(2, '0'));
 
-function initWheelPicker(type, timeValue) {
+function initTimePicker(type, timeValue) {
     const [hh, mm] = timeValue.split(':').map(Number);
     const hour12 = ((hh + 11) % 12) + 1;
     const ampm = hh >= 12 ? 'PM' : 'AM';
 
-    // Initialize each column separately with its own scroll container
-    ['hour', 'minute', 'ampm'].forEach(field => {
-        const prefix = type.charAt(0).toUpperCase() + type.slice(1);
-        const fieldPrefix = field.charAt(0).toUpperCase() + field.slice(1);
-        const scrollEl = document.getElementById(`wheelScroll${prefix}${fieldPrefix}`);
-        if (!scrollEl) return;
+    const hourSel = document.getElementById(`gana${type.charAt(0).toUpperCase() + type.slice(1)}Hour`);
+    const minuteSel = document.getElementById(`gana${type.charAt(0).toUpperCase() + type.slice(1)}Minute`);
 
-        let items = [];
-        if (field === 'hour') {
-            items = wheelHours.map(h => ({ value: h, active: parseInt(h, 10) === hour12 }));
-        } else if (field === 'minute') {
-            items = wheelMinutes.map(m => ({ value: m, active: parseInt(m, 10) === mm }));
-        } else {
-            items = ['AM', 'PM'].map(a => ({ value: a, active: a === ampm }));
-        }
+    if (hourSel) hourSel.value = String(hour12).padStart(2, "0");
+    if (minuteSel) minuteSel.value = String(mm).padStart(2, "0");
 
-        scrollEl.innerHTML = items.map(it => 
-            `<div class="wheel-item ${it.active ? 'active-wheel' : ''}" data-type="${type}" data-field="${field}" data-value="${it.value}">${it.value}</div>`
-        ).join('');
-
-        // Center the active item
-        const activeItem = scrollEl.querySelector('.active-wheel');
-        if (activeItem) {
-            scrollEl.scrollTop = activeItem.offsetTop - scrollEl.offsetHeight / 2 + activeItem.offsetHeight / 2;
-        }
-
-        // Click handler for this column
-        scrollEl.onclick = (e) => {
-            const item = e.target.closest('.wheel-item');
-            if (!item) return;
-            
-            // Update active states within this scroll container
-            scrollEl.querySelectorAll('.wheel-item').forEach(it => it.classList.remove('active-wheel'));
-            item.classList.add('active-wheel');
-
-            // Rebuild hidden input value
-            updateHiddenInput(type);
-        };
-
-        // Mouse wheel scroll handler for this column
-        const scrollHandler = (ev) => {
-            ev.preventDefault();
-            const delta = ev.deltaY > 0 ? 1 : -1;
-            const items = scrollEl.querySelectorAll('.wheel-item');
-            const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
-            if (activeIdx < 0) return;
-            let newIdx = activeIdx + delta;
-            if (newIdx < 0) newIdx = 0;
-            if (newIdx >= items.length) newIdx = items.length - 1;
-            items[activeIdx].classList.remove('active-wheel');
-            items[newIdx].classList.add('active-wheel');
-            items[newIdx].click();
-            scrollEl.scrollTop = items[newIdx].offsetTop - scrollEl.offsetHeight / 2 + items[newIdx].offsetHeight / 2;
-        };
-        scrollEl.removeEventListener('wheel', scrollHandler);
-        scrollEl.addEventListener('wheel', scrollHandler, { passive: false });
+    // Set AM/PM active button
+    document.querySelectorAll(`.ampm-btn[data-type="${type}"]`).forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.value === ampm);
     });
 
-    // Update hidden input and duration badge
-    updateHiddenInput(type);
+    updateTimeInput(type);
+    updateTimeValidation();
+    updateDurationBadge();
 }
 
-function updateHiddenInput(type) {
-    const hiddenInput = document.getElementById(`ganaActual${type.charAt(0).toUpperCase() + type.slice(1)}`);
-    if (!hiddenInput) return;
+function populateTimeSelects() {
+    const hourSelects = document.querySelectorAll('#ganaStartHour, #ganaEndHour');
+    const minuteSelects = document.querySelectorAll('#ganaStartMinute, #ganaEndMinute');
 
+    hourSelects.forEach(sel => {
+        if (sel.options.length === 0) {
+            timePickerHours.forEach(h => {
+                const opt = document.createElement('option');
+                opt.value = h;
+                opt.textContent = h;
+                sel.appendChild(opt);
+            });
+        }
+    });
+
+    minuteSelects.forEach(sel => {
+        if (sel.options.length === 0) {
+            timePickerMinutes.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = m;
+                sel.appendChild(opt);
+            });
+        }
+    });
+}
+
+function setAmPm(type, value) {
+    document.querySelectorAll().forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.value === value);
+    });
+    updateTimeInput(type);
+    updateTimeValidation();
+    updateDurationBadge();
+}
+
+function updateTimeInput(type) {
     const prefix = type.charAt(0).toUpperCase() + type.slice(1);
-    const hourEl = document.getElementById(`wheelScroll${prefix}Hour`);
-    const minEl = document.getElementById(`wheelScroll${prefix}Minute`);
-    const ampmEl = document.getElementById(`wheelScroll${prefix}AmPm`);
+    const hourSel = document.getElementById(`gana${prefix}Hour`);
+    const minuteSel = document.getElementById(`gana${prefix}Minute`);
+    const ampmBtn = document.querySelector();
+    const hiddenInput = document.getElementById(`ganaActual${prefix}`);
 
-    const getActiveValue = (el) => {
-        const item = el.querySelector('.active-wheel');
-        return item ? item.dataset.value : null;
-    };
+    if (!hourSel || !minuteSel || !ampmBtn || !hiddenInput) return;
 
-    const h = getActiveValue(hourEl);
-    const m = getActiveValue(minEl);
-    const a = getActiveValue(ampmEl);
+    const h = parseInt(hourSel.value, 10);
+    const m = parseInt(minuteSel.value, 10);
+    const a = ampmBtn.dataset.value;
 
-    if (!h || !m || !a) return;
-
-    let h24 = parseInt(h, 10);
-    if (a === 'PM' && h24 < 12) h24 += 12;
-    if (a === 'AM' && h24 === 12) h24 = 0;
+    let h24 = h;
+    if (a === 'PM' && h < 12) h24 = h + 12;
+    if (a === 'AM' && h === 12) h24 = 0;
 
     hiddenInput.value = `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     updateDurationBadge();
 }
 
-function wheelAdjustCol(type, field, dir) {
-    const prefix = type.charAt(0).toUpperCase() + type.slice(1);
-    const fieldPrefix = field.charAt(0).toUpperCase() + field.slice(1);
-    const scrollEl = document.getElementById(`wheelScroll${prefix}${fieldPrefix}`);
-    if (!scrollEl) return;
-    const items = scrollEl.querySelectorAll('.wheel-item');
-    const activeIdx = Array.from(items).findIndex(it => it.classList.contains('active-wheel'));
-    if (activeIdx < 0) return;
-    let newIdx = activeIdx + dir;
-    if (newIdx < 0) newIdx = 0;
-    if (newIdx >= items.length) newIdx = items.length - 1;
-    items[activeIdx].classList.remove('active-wheel');
-    items[newIdx].classList.add('active-wheel');
-    items[newIdx].click();
-}
-
-/* ============================================================
-   CLASS DURATION CALCULATION
-   ============================================================ */
-function calculateDuration(startStr, endStr) {
-    if (!startStr || !endStr) return '—';
-    const [sh, sm] = startStr.split(':').map(Number);
-    const [eh, em] = endStr.split(':').map(Number);
-    const startMin = sh * 60 + sm;
-    const endMin = eh * 60 + em;
-    let diff = endMin - startMin;
-    if (diff < 0) diff += 24 * 60; // overnight
-    if (diff <= 0) return '—';
-    
-    const hours = Math.floor(diff / 60);
-    const mins = diff % 60;
-    if (hours > 0) {
-        return `${hours} घण्टा ${mins} निमेषाः (${diff} mins)`;
-    }
-    return `${mins} निमेषाः (${diff} mins)`;
-}
-
-function updateDurationBadge() {
-    const notHeldCb = document.getElementById('ganaClassNotHeld');
+function updateTimeValidation() {
+    const warning = document.getElementById('invalidTimeWarning');
     const startInput = document.getElementById('ganaActualStart');
     const endInput = document.getElementById('ganaActualEnd');
-    const durationValue = document.getElementById('durationValue');
-    
-    if (!durationValue) return;
-    
-    if (notHeldCb && notHeldCb.checked) {
-        durationValue.textContent = '0 निमेषाः (0 mins)';
-        return;
-    }
-    
-    const start = startInput ? startInput.value : '';
-    const end = endInput ? endInput.value : '';
-    
+
+    if (!warning || !startInput || !endInput) return;
+
+    const start = startInput.value;
+    const end = endInput.value;
+
     if (!start || !end) {
-        durationValue.textContent = '—';
+        warning.style.display = 'none';
         return;
     }
-    
-    durationValue.textContent = calculateDuration(start, end);
+
+    const [sh, sm] = start.split(':').map(Number);
+    const [eh, em] = end.split(':').map(Number);
+    const startMin = sh * 60 + sm;
+    const endMin = eh * 60 + em;
+
+    if (endMin <= startMin) {
+        warning.style.display = 'block';
+    } else {
+        warning.style.display = 'none';
+    }
+}
+
+function addTimeSelectWheelSupport() {
+    document.querySelectorAll('.time-select').forEach(sel => {
+        sel.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 1 : -1;
+            const options = Array.from(sel.options);
+            const activeIdx = options.findIndex(o => o.selected);
+            if (activeIdx < 0) return;
+            let newIdx = activeIdx + delta;
+            if (newIdx < 0) newIdx = 0;
+            if (newIdx >= options.length) newIdx = options.length - 1;
+            sel.selectedIndex = newIdx;
+            sel.dispatchEvent(new Event('change'));
+        }, { passive: false });
+    });
 }
 
 function toggleNotHeldUI() {
     const cb = document.getElementById('ganaClassNotHeld');
-    const startCol = document.querySelector('.time-wheel-column:nth-child(1)');
-    const endCol = document.querySelector('.time-wheel-column:nth-child(2)');
+    const startCard = document.querySelector('.time-picker-card:nth-child(1)');
+    const endCard = document.querySelector('.time-picker-card:nth-child(2)');
     const startInput = document.getElementById('ganaActualStart');
     const endInput = document.getElementById('ganaActualEnd');
     if (!cb) return;
     const disabled = cb.checked;
-    if (startCol) startCol.style.opacity = disabled ? '0.5' : '1';
-    if (endCol) endCol.style.opacity = disabled ? '0.5' : '1';
-    if (startInput) startInput.disabled = disabled;
-    if (endInput) endInput.disabled = disabled;
+    if (startCard) startCard.style.opacity = disabled ? '0.5' : '1';
+    if (endCard) endCard.style.opacity = disabled ? '0.5' : '1';
+    if (disabled) {
+        updateDurationBadge();
+    } else {
+        updateDurationBadge();
+    }
 }
 
 function initNotHeldCheckbox() {
@@ -718,6 +686,32 @@ function initNotHeldCheckbox() {
         cb.addEventListener('change', toggleNotHeldUI);
     }
 }
+
+// Initialize time picker dropdowns and wheel support
+populateTimeSelects();
+addTimeSelectWheelSupport();
+
+// Add change listeners for live duration recalculation
+['ganaStartHour', 'ganaStartMinute', 'ganaEndHour', 'ganaEndMinute'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (sel) {
+        sel.addEventListener('change', () => {
+            const type = id.startsWith('ganaStart') ? 'start' : 'end';
+            updateTimeInput(type);
+            updateTimeValidation();
+            updateDurationBadge();
+        });
+    }
+});
+
+// Add AM/PM button click listeners (also handles dynamic)
+document.querySelectorAll('.ampm-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const type = btn.dataset.type;
+        const value = btn.dataset.value;
+        setAmPm(type, value);
+    });
+});
 
 async function saveGanaLog(event) {
     event.preventDefault();
@@ -785,8 +779,8 @@ async function saveGanaLog(event) {
                 if (actualEnd) actualEnd.value = '';
                 if (remarks) remarks.value = '';
             }
-            initWheelPicker('start', '06:00');
-            initWheelPicker('end', '10:00');
+            initTimePicker('start', '06:00');
+            initTimePicker('end', '10:00');
             renderGanaLogs(dateStr);
             renderGanaDashboard();
         } else {

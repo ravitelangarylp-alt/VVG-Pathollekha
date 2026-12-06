@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -1170,57 +1170,37 @@
         <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft); margin-bottom: 24px;">
             <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">अस्य पाठस्य वास्तविक-समयः (Actual Timing)</h3>
             <form id="ganaTimingForm" class="login-form">
-                <div id="actualTimeWheelContainer" class="time-wheel-pair" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <div id="actualTimeWheelContainer" class="time-wheel-pair" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                     <!-- Start picker -->
-                    <div class="time-wheel-column">
-                        <div class="wheel-label">प्रारम्भ-समयः (Start)</div>
-                        <div class="wheel-columns" style="display: flex; flex-direction: row; justify-content: center; gap: 8px;">
-                            <!-- Hour column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('start', 'hour', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollStartHour"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('start', 'hour', -1)">▼</div>
-                            </div>
-                            <!-- Minute column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('start', 'minute', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollStartMinute"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('start', 'minute', -1)">▼</div>
-                            </div>
-                            <!-- AM/PM column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('start', 'ampm', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollStartAmPm"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('start', 'ampm', -1)">▼</div>
+                    <div class="time-picker-card">
+                        <div class="time-picker-label">प्रारम्भ-समयः (Start)</div>
+                        <div class="time-selector-row">
+                            <select id="ganaStartHour" class="time-select"></select>
+                            <span class="time-colon">:</span>
+                            <select id="ganaStartMinute" class="time-select"></select>
+                            <div class="ampm-toggle">
+                                <button type="button" class="ampm-btn active" data-value="AM" onclick="setAmPm('start', 'AM')">AM</button>
+                                <button type="button" class="ampm-btn" data-value="PM" onclick="setAmPm('start', 'PM')">PM</button>
                             </div>
                         </div>
-                        <input type="hidden" id="ganaActualStart">
                     </div>
                     <!-- End picker -->
-                    <div class="time-wheel-column">
-                        <div class="wheel-label">समाप्ति-समयः (End)</div>
-                        <div class="wheel-columns" style="display: flex; flex-direction: row; justify-content: center; gap: 8px;">
-                            <!-- Hour column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('end', 'hour', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollEndHour"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('end', 'hour', -1)">▼</div>
-                            </div>
-                            <!-- Minute column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('end', 'minute', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollEndMinute"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('end', 'minute', -1)">▼</div>
-                            </div>
-                            <!-- AM/PM column -->
-                            <div class="wheel-column">
-                                <div class="wheel-up" onclick="wheelAdjustCol('end', 'ampm', 1)">▲</div>
-                                <div class="wheel-scroll" id="wheelScrollEndAmPm"></div>
-                                <div class="wheel-down" onclick="wheelAdjustCol('end', 'ampm', -1)">▼</div>
+                    <div class="time-picker-card">
+                        <div class="time-picker-label">समाप्ति-समयः (End)</div>
+                        <div class="time-selector-row">
+                            <select id="ganaEndHour" class="time-select"></select>
+                            <span class="time-colon">:</span>
+                            <select id="ganaEndMinute" class="time-select"></select>
+                            <div class="ampm-toggle">
+                                <button type="button" class="ampm-btn active" data-value="AM" onclick="setAmPm('end', 'AM')">AM</button>
+                                <button type="button" class="ampm-btn" data-value="PM" onclick="setAmPm('end', 'PM')">PM</button>
                             </div>
                         </div>
-                        <input type="hidden" id="ganaActualEnd">
                     </div>
+                </div>
+                <!-- Invalid time warning -->
+                <div id="invalidTimeWarning" style="margin-top: 6px; padding: 6px 10px; background: #FFEBEE; border: 1px solid #B71C1C; border-radius: var(--radius-sm); font-size: 0.8rem; color: #B71C1C; display: none;">
+                    ⚠️ अमान्यः समयः (Invalid Time — End time must be after start time)
                 </div>
                 <!-- Duration badge -->
                 <div id="durationBadge" style="margin-top: 10px; padding: 8px 12px; background: #FFF8E1; border: 1px solid #FBC02D; border-radius: var(--radius-sm); font-size: 0.9rem; color: #B76E00; display: flex; align-items: center; gap: 8px;">
@@ -1489,6 +1469,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=14"></script>
+<script src="script.js?v=15"></script>
 </body>
 </html>

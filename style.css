@@ -3063,109 +3063,96 @@ td {
 }
 
 /* ============================================================
-   TIME WHEEL PICKERS (alarm-style scrollable)
+   DIGITAL CLOCK TIME PICKERS
    ============================================================ */
 .time-wheel-pair {
     align-items: flex-start;
 }
 
-.time-wheel-column {
+.time-picker-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
-.wheel-label {
-    font-size: 0.75rem;
-    font-weight: 600;
+.time-picker-label {
+    font-size: 0.8rem;
+    font-weight: 700;
     color: var(--primary-brand);
     text-align: center;
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
 
-.wheel-columns {
+.time-selector-row {
     display: flex;
-    flex-direction: row;
+    align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 150px;
 }
 
-.wheel-column {
+.time-select {
+    width: 70px;
+    height: 44px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-align: center;
+    border: 2px solid var(--border-medium);
+    border-radius: var(--radius-md);
+    background: #FFFFFF;
+    color: var(--text-dark);
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    appearance: none;
+    padding: 4px 8px;
+}
+
+.time-select:hover {
+    border-color: var(--primary-brand);
+}
+
+.time-select:focus {
+    border-color: var(--primary-brand);
+    box-shadow: 0 0 0 3px rgba(139, 38, 29, 0.15);
+    outline: none;
+}
+
+.time-colon {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--primary-brand);
+    line-height: 1;
+}
+
+.ampm-toggle {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    border: 1px solid var(--border-medium);
+    gap: 4px;
+    border: 2px solid var(--border-medium);
     border-radius: var(--radius-md);
     overflow: hidden;
     background: #FFFFFF;
-    width: 70px;
 }
 
-.wheel-up, .wheel-down {
-    width: 100%;
-    height: 32px;
-    background: var(--bg-secondary);
+.ampm-btn {
+    width: 60px;
+    height: 44px;
     border: none;
-    color: var(--primary-brand);
-    font-size: 0.9rem;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.85rem;
     font-weight: 700;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s ease;
-}
-
-.wheel-up:hover, .wheel-down:hover {
-    background: #E0E0E0;
-}
-
-.wheel-scroll {
-    flex: 1;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-medium) #FFFFFF;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 12px 0;
-    scroll-snap-type: y mandatory;
-}
-
-.wheel-scroll::-webkit-scrollbar {
-    width: 6px;
-}
-
-.wheel-scroll::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.wheel-scroll::-webkit-scrollbar-thumb {
-    background: var(--border-medium);
-    border-radius: 3px;
-}
-
-.wheel-item {
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    scroll-snap-align: center;
     transition: all 0.2s ease;
 }
 
-.wheel-item.active-wheel {
+.ampm-btn.active {
+    background: #7a1c1c;
+    color: #FFFFFF;
+}
+
+.ampm-btn:not(.active):hover {
+    background: #E0E0E0;
     color: var(--primary-brand);
-    font-size: 1.3rem;
-    font-weight: 800;
-    transform: scale(1.2);
-    text-shadow: 0 0 10px rgba(139, 38, 29, 0.15);
 }
 
 /* ============================================================
