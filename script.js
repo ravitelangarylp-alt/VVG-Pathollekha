@@ -68,6 +68,8 @@ function restoreSession() {
     if (session) {
         currentLoggedIn = session.name || "";
         isAdmin = session.role === 'admin' || false;
+        isGana = session.role === 'gana' || false;
+        currentGana = session.gana || "";
         syncVvgFcmToken(currentLoggedIn);
         return true;
     }
@@ -228,6 +230,304 @@ async function handleLogin(event) {
     }
 }
 
+async function handleGanaLogin(event) {
+    event.preventDefault();
+    
+    if (!isDataLoaded) {
+        alert("दत्तांशः आगच्छन् अस्ति... कृपया क्षणम् प्रतीक्षतु। (Data loading... please wait)");
+        return;
+    }
+    
+    const ganaSelect = document.getElementById('ganaSelect');
+    const ganaUsername = document.getElementById('ganaUsername');
+    const ganaPin = document.getElementById('ganaPin');
+    
+    const gana = ganaSelect ? ganaSelect.value.trim() : '';
+    const username = ganaUsername ? ganaUsername.value.trim() : '';
+    const password = ganaPin ? ganaPin.value.trim() : '';
+    
+    if (!gana) return alert("कृपया गणं चिनोतु! (Please select a Gana)");
+    if (!username) return alert("कृपया यूजरनाम लिखें!");
+    if (!password) return alert("कृपया पिन लिखें!");
+    
+    const btn = event.target.querySelector('button[type="submit"]');
+    const origText = btn.innerText;
+    btn.innerText = "प्रवेशयतु...";
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'ganaLogin');
+        formData.append('username', username);
+        formData.append('password', password);
+        formData.append('gana', gana);
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.text();
+        let res;
+        try { res = JSON.parse(result); } catch (e) { res = { status: 'error', message: result }; }
+        
+        if (res.status === 'success' && res.gana) {
+            isGana = true;
+            currentGana = res.gana;
+            currentLoggedIn = res.username || username;
+            saveSession({ name: currentLoggedIn, role: 'gana', gana: currentGana, timestamp: Date.now() });
+            hideLoginGateway();
+            showGanaDashboard();
+        } else {
+            alert(res.message || "गण-प्रमुखः प्रवेशे दोषः जातः। (Gana login failed)");
+        }
+    } catch (e) {
+        console.error("Gana login error:", e);
+        alert("नेटवर्क-दोषः। कृपया पुनः प्रयत्नतु। (Network error)");
+    } finally {
+        btn.innerText = origText;
+        btn.disabled = false;
+    }
+}
+
+// ============================================================
+// GANA DASHBOARD & CLASS TIMING LOGGER
+// ============================================================
+
+function logoutGana() {
+    isGana = false;
+    currentGana = "";
+    currentLoggedIn = "";
+    clearSession();
+    const ganaView = document.getElementById('ganaDashboardView');
+    if (ganaView) ganaView.style.display = 'none';
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.style.display = '';
+    const bottomNav = document.getElementById('bottomNav');
+    if (bottomNav) bottomNav.style.display = '';
+    showLoginGateway();
+}
+
+function showGanaDashboard() {
+    document.querySelectorAll('.view-section').forEach(sec => sec.style.display = 'none');
+    const appShell = document.getElementById('appShell');
+    if (appShell) appShell.style.display = 'none';
+    const ganaView = document.getElementById('ganaDashboardView');
+    if (ganaView) ganaView.style.display = 'block';
+    
+    // Hide sidebar and bottom nav for Gana role
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar) sidebar.style.display = 'none';
+    const bottomNav = document.getElementById('bottomNav');
+    if (bottomNav) bottomNav.style.display = 'none';
+    
+    renderGanaDashboard();
+}
+
+function renderGanaDashboard() {
+    // Header
+    const headerEl = document.getElementById('ganaDashboardHeader');
+    if (headerEl) {
+        headerEl.textContent = `${currentGana} — गण-पाठोल्लेखः • ${currentLoggedIn}`;
+    }
+    
+    // Today's date (IST)
+    const now = new Date();
+    const istOffset = 5 * 60 + 30;
+    const istTime = new Date(now.getTime() + istOffset * 60000);
+    const yyyy = istTime.getUTCFullYear();
+    const mm = String(istTime.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(istTime.getUTCDate()).padStart(2, '0');
+    const todayStr = `${yyyy}-${mm}-${dd}`;
+    const dateEl = document.getElementById('ganaTodayDate');
+    if (dateEl) dateEl.textContent = `${dd}/${mm}/${yyyy}`;
+    
+    // Build class list from timetable for this gana (exclude इतरकार्यम्)
+    const classSelect = document.getElementById('ganaClassSelect');
+    if (!classSelect) return;
+    
+    classSelect.innerHTML = '<option value="">-- पाठं चिनोतु (Select Subject-Acharya) --</option>';
+    
+    const seen = new Set();
+    let hasClasses = false;
+    
+    for (const [acharya, classes] of Object.entries(timetableData || {})) {
+        (classes || []).forEach(cls => {
+            if (!cls.gana || cls.gana === 'इतरकार्यम्') return;
+            if (cls.gana !== currentGana) return;
+            const key = `${acharya}|${cls.subject}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            hasClasses = true;
+            const option = document.createElement('option');
+            option.value = JSON.stringify({ acharya, subject: cls.subject, time: cls.time });
+            option.textContent = `${cls.subject} — ${acharya}`;
+            classSelect.appendChild(option);
+        });
+    }
+    
+    if (!hasClasses) {
+        classSelect.innerHTML += '<option disabled>कोऽपि पाठः न अस्ति (No classes for this Gana)</option>';
+    }
+    
+    // Reset scheduled time display
+    const schedDisplay = document.getElementById('ganaScheduledTimeDisplay');
+    const schedValue = document.getElementById('ganaScheduledTimeValue');
+    if (schedDisplay) schedDisplay.style.display = 'none';
+    if (schedValue) schedValue.textContent = '--';
+    
+    // Render today's logs
+    renderGanaLogs(todayStr);
+}
+
+function onGanaClassChanged() {
+    const classSelect = document.getElementById('ganaClassSelect');
+    const schedDisplay = document.getElementById('ganaScheduledTimeDisplay');
+    const schedValue = document.getElementById('ganaScheduledTimeValue');
+    const actualStart = document.getElementById('ganaActualStart');
+    const actualEnd = document.getElementById('ganaActualEnd');
+    
+    if (!classSelect || !schedDisplay || !schedValue) return;
+    
+    const val = classSelect.value;
+    if (!val) {
+        schedDisplay.style.display = 'none';
+        schedValue.textContent = '--';
+        if (actualStart) actualStart.value = '';
+        if (actualEnd) actualEnd.value = '';
+        return;
+    }
+    
+    const cls = JSON.parse(val);
+    schedDisplay.style.display = 'block';
+    schedValue.textContent = cls.time || '--';
+    
+    // Auto-fill actual times from scheduled time as a convenience
+    if (cls.time && actualStart && actualEnd) {
+        const range = parseTimeRange(cls.time);
+        if (range) {
+            const toHHMM = (totalMin) => {
+                const h = Math.floor(totalMin / 60) % 24;
+                const m = totalMin % 60;
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+            };
+            if (!actualStart.value) actualStart.value = toHHMM(range.start);
+            if (!actualEnd.value) actualEnd.value = toHHMM(range.end);
+        }
+    }
+}
+
+async function saveGanaLog(event) {
+    event.preventDefault();
+    
+    if (!currentGana) return alert("गण सेसन लब्धः न अस्ति। कृपया पुनः प्रवेशयतु।");
+    
+    const classSelect = document.getElementById('ganaClassSelect');
+    const actualStart = document.getElementById('ganaActualStart');
+    const actualEnd = document.getElementById('ganaActualEnd');
+    const remarks = document.getElementById('ganaRemarks');
+    
+    if (!classSelect.value) return alert("कृपया पाठं चिनोतु! (Please select a class)");
+    if (!actualStart.value) return alert("कृपया प्रारम्भ-समयं लिखतु!");
+    if (!actualEnd.value) return alert("कृपया समाप्ति-समयं लिखतु!");
+    
+    const cls = JSON.parse(classSelect.value);
+    
+    // Today's date IST
+    const now = new Date();
+    const istOffset = 5 * 60 + 30;
+    const istTime = new Date(now.getTime() + istOffset * 60000);
+    const yyyy = istTime.getUTCFullYear();
+    const mm = String(istTime.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(istTime.getUTCDate()).padStart(2, '0');
+    const dateStr = `${yyyy}-${mm}-${dd}`;
+    
+    const btn = event.target.querySelector('button[type="submit"]');
+    const origText = btn.innerText;
+    btn.innerText = "लिख्यति...";
+    btn.disabled = true;
+    
+    try {
+        const formData = new URLSearchParams();
+        formData.append('action', 'saveGanaLog');
+        formData.append('date', dateStr);
+        formData.append('gana', currentGana);
+        formData.append('acharya', cls.acharya);
+        formData.append('subject', cls.subject);
+        formData.append('scheduledTime', cls.time || '');
+        formData.append('actualStart', actualStart.value);
+        formData.append('actualEnd', actualEnd.value);
+        formData.append('remarks', remarks ? remarks.value : '');
+        
+        const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
+        const result = await response.text();
+        let res;
+        try { res = JSON.parse(result); } catch (e) { res = { status: 'error', message: result }; }
+        
+        if (res.status === 'success') {
+            showToast('पाठ-समयं लिप्तम् अस्ति! (Class time logged!)', 'success');
+            if (actualStart) actualStart.value = '';
+            if (actualEnd) actualEnd.value = '';
+            if (remarks) remarks.value = '';
+            renderGanaLogs(dateStr);
+        } else {
+            showToast(res.message || 'लेखनं अपफलं! (Failed to log)', 'error');
+        }
+    } catch (e) {
+        console.error("Save gana log error:", e);
+        showToast('नेटवर्क-दोषः। (Network error)', 'error');
+    } finally {
+        btn.innerText = origText;
+        btn.disabled = false;
+    }
+}
+
+function renderGanaLogs(dateStr) {
+    const listEl = document.getElementById('ganaLogsList');
+    if (!listEl) return;
+    
+    const todayLogs = (ganaLogsData || []).filter(log => {
+        const logDate = normalizeSheetDate(log['दिनाङ्कः (Date)'] || log.date || '');
+        return logDate === dateStr && log.gana === currentGana;
+    });
+    
+    listEl.innerHTML = '';
+    
+    if (todayLogs.length === 0) {
+        listEl.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px;">कोऽपि पाठः अद्य लिप्तः न अस्ति। (No classes logged today)</div>';
+        return;
+    }
+    
+    todayLogs.forEach(log => {
+        const el = document.createElement('div');
+        el.style.background = '#FDF8F6';
+        el.style.border = '1px solid var(--border-light)';
+        el.style.borderRadius = 'var(--radius-md)';
+        el.style.padding = '10px 14px';
+        el.style.fontSize = '0.9rem';
+        el.style.display = 'flex';
+        el.style.justifyContent = 'space-between';
+        el.style.alignItems = 'center';
+        el.style.flexWrap = 'wrap';
+        el.style.gap = '10px';
+        
+        el.innerHTML = `
+            <div style="flex: 1; min-width: 200px;">
+                <div style="font-weight: 600; color: var(--text-dark);">${escapeHtml(log.subject || '')}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(log.acharya || '')}</div>
+            </div>
+            <div style="text-align: right; font-size: 0.85rem; color: var(--primary-brand); font-family: monospace;">
+                <div>नियत: ${escapeHtml(log.scheduledTime || '--')}</div>
+                <div>वास्तविक: ${escapeHtml(log.actualStart || '--')} — ${escapeHtml(log.actualEnd || '--')}</div>
+            </div>
+        `;
+        listEl.appendChild(el);
+    });
+}
+
+// Wire up the gana timing form submit
+document.addEventListener('DOMContentLoaded', () => {
+    const ganaForm = document.getElementById('ganaTimingForm');
+    if (ganaForm) {
+        ganaForm.addEventListener('submit', saveGanaLog);
+    }
+});
 async function handleCreateProfile(event) {
     event.preventDefault();
     const name = document.getElementById('createName').value.trim();
@@ -412,11 +712,15 @@ function showToast(message, type = 'success') {
 
 let currentLoggedIn = "";
 let isAdmin = false;
+let isGana = false;
+let currentGana = "";
 let allSettingsArray = [];
 let hasShownPendingPopup = false;
 let isDataLoaded = false;
 let selectedLogDate = "";
 let selectedPradarshiniDate = "";
+// Gana logs data
+let ganaLogsData = [];
 // Acharya username map: lowercase username -> { sanskritName, password }
 let acharyaUsernameMap = {};
 // Raw acharyas data from Google Sheets for login verification
@@ -433,9 +737,13 @@ function normalizePhone(val) {
 window.onload = function() {
     // Check for existing session
     if (restoreSession()) {
-        // Session exists, initialize app directly
+        // Session exists, fetch data then initialize appropriate view
         fetchDataFromGoogleSheets().then(() => {
-            initializeApp();
+            if (isGana) {
+                showGanaDashboard();
+            } else {
+                initializeApp();
+            }
         }).catch(err => {
             console.error("Data fetch error:", err);
             showLoginGateway();
@@ -468,6 +776,11 @@ window.onload = function() {
     const createForm = document.getElementById('createProfileForm');
     if (createForm) {
         createForm.addEventListener('submit', handleCreateProfile);
+    }
+
+    const ganaLoginForm = document.getElementById('ganaLoginForm');
+    if (ganaLoginForm) {
+        ganaLoginForm.addEventListener('submit', handleGanaLogin);
     }
     
     // Login tab switching
@@ -788,6 +1101,9 @@ function fetchDataFromGoogleSheets() {
             // Parse Acharya CV & Contributions data
             acharyaCVData = data.acharya_cv || [];
             acharyaContributionsData = data.acharya_contributions || [];
+            
+            // Parse Gana logs data
+            ganaLogsData = data.gana_logs || [];
             
             isDataLoaded = true;
             updateLoginButtonState();
@@ -6399,3 +6715,385 @@ function printAcharyaCV() {
     // Trigger print after a short delay to allow fonts to load
     setTimeout(() => printWindow.print(), 500);
 }
+
+// ============================================================
+// LIVE DISPLAY / SCREENSAVER MODE (Office Laptop)
+// ============================================================
+
+let liveDisplayActive = false;
+let liveDisplaySlideIndex = 0;
+let liveDisplayRotationTimer = null;
+let liveDisplayDataRefreshTimer = null;
+let liveDisplayIdleTimer = null;
+const LIVE_DISPLAY_IDLE_MS = 60000; // 60 seconds
+const LIVE_DISPLAY_SLIDE_MS = 6000; // 6 seconds
+const LIVE_DISPLAY_REFRESH_MS = 300000; // 5 minutes
+
+const LIVE_DISPLAY_SLIDES = [
+    { id: 'liveSlideLiveClasses', render: renderLiveClassesSlide },
+    { id: 'liveSlideNotices', render: renderNoticesSlide },
+    { id: 'liveSlideUpcoming', render: renderUpcomingClassesSlide }
+];
+
+function toggleLiveDisplay() {
+    if (liveDisplayActive) {
+        exitLiveDisplay();
+    } else {
+        enterLiveDisplay();
+    }
+}
+
+function enterLiveDisplay() {
+    const overlay = document.getElementById('liveDisplayOverlay');
+    if (!overlay) return;
+    
+    liveDisplayActive = true;
+    overlay.style.display = 'flex';
+    
+    // Start clock
+    updateLiveDisplayClock();
+    setInterval(updateLiveDisplayClock, 1000);
+    
+    // Start slide rotation
+    startLiveDisplayRotation();
+    
+    // Start data refresh
+    startLiveDisplayDataRefresh();
+    
+    // Render initial slide
+    renderLiveSlide(0);
+    
+    // Setup exit on click/key anywhere in overlay
+    overlay.addEventListener('click', (e) => {
+        if (e.target.id === 'liveDisplayOverlay' || e.target.id === 'liveDisplayContent') {
+            exitLiveDisplay();
+        }
+    });
+    
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') exitLiveDisplay();
+    });
+}
+
+function exitLiveDisplay() {
+    liveDisplayActive = false;
+    stopLiveDisplayRotation();
+    stopLiveDisplayDataRefresh();
+    stopLiveDisplayIdle();
+    
+    const overlay = document.getElementById('liveDisplayOverlay');
+    if (overlay) overlay.style.display = 'none';
+    
+    // Return to login/gana screen
+    showLoginGateway();
+}
+
+function startLiveDisplayRotation() {
+    stopLiveDisplayRotation();
+    liveDisplaySlideIndex = 0;
+    renderLiveSlide(liveDisplaySlideIndex);
+    resetProgressBar();
+    liveDisplayRotationTimer = setInterval(() => {
+        liveDisplaySlideIndex = (liveDisplaySlideIndex + 1) % LIVE_DISPLAY_SLIDES.length;
+        renderLiveSlide(liveDisplaySlideIndex);
+        resetProgressBar();
+    }, LIVE_DISPLAY_SLIDE_MS);
+}
+
+function stopLiveDisplayRotation() {
+    if (liveDisplayRotationTimer) {
+        clearInterval(liveDisplayRotationTimer);
+        liveDisplayRotationTimer = null;
+    }
+}
+
+function resetProgressBar() {
+    const bar = document.getElementById('liveDisplayProgress');
+    if (!bar) return;
+    bar.style.width = '0%';
+    // Force reflow
+    bar.offsetHeight;
+    bar.style.transition = 'width 6s linear';
+    bar.style.width = '100%';
+}
+
+function startLiveDisplayDataRefresh() {
+    stopLiveDisplayDataRefresh();
+    liveDisplayDataRefreshTimer = setInterval(() => {
+        fetchDataFromGoogleSheets().then(() => {
+            if (liveDisplayActive) {
+                renderLiveSlide(liveDisplaySlideIndex);
+            }
+        }).catch(() => {});
+    }, LIVE_DISPLAY_REFRESH_MS);
+}
+
+function stopLiveDisplayDataRefresh() {
+    if (liveDisplayDataRefreshTimer) {
+        clearInterval(liveDisplayDataRefreshTimer);
+        liveDisplayDataRefreshTimer = null;
+    }
+}
+
+function startLiveDisplayIdle() {
+    stopLiveDisplayIdle();
+    const resetIdle = () => {
+        if (!liveDisplayActive && window.innerWidth >= 768) {
+            stopLiveDisplayIdle();
+            startLiveDisplayIdle();
+        }
+    };
+    
+    const events = ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'];
+    events.forEach(evt => document.addEventListener(evt, resetIdle, true));
+    
+    liveDisplayIdleTimer = setTimeout(() => {
+        if (!liveDisplayActive && window.innerWidth >= 768) {
+            enterLiveDisplay();
+        }
+    }, LIVE_DISPLAY_IDLE_MS);
+}
+
+function stopLiveDisplayIdle() {
+    if (liveDisplayIdleTimer) {
+        clearTimeout(liveDisplayIdleTimer);
+        liveDisplayIdleTimer = null;
+    }
+    const events = ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'];
+    events.forEach(evt => document.removeEventListener(evt, () => {}, true));
+}
+
+function renderLiveSlide(index) {
+    const slide = LIVE_DISPLAY_SLIDES[index];
+    if (!slide) return;
+    
+    // Hide all slides
+    document.querySelectorAll('.liveDisplaySlide').forEach(s => s.style.display = 'none');
+    
+    // Show current slide
+    const target = document.getElementById(slide.id);
+    if (target) {
+        target.style.display = 'block';
+        slide.render();
+    }
+}
+
+function updateLiveDisplayClock() {
+    const now = new Date();
+    const istOffset = 5 * 60 + 30;
+    const istTime = new Date(now.getTime() + istOffset * 60000);
+    const h = String(istTime.getUTCHours()).padStart(2, '0');
+    const m = String(istTime.getUTCMinutes()).padStart(2, '0');
+    const s = String(istTime.getUTCSeconds()).padStart(2, '0');
+    const el = document.getElementById('liveDisplayClock');
+    if (el) el.textContent = `${h}:${m}:${s}`;
+}
+
+function formatTimeForDisplay(timeStr) {
+    if (!timeStr) return '--';
+    const range = parseTimeRange(timeStr);
+    if (!range) return timeStr;
+    const toHHMM = (totalMin) => {
+        const h = Math.floor(totalMin / 60) % 24;
+        const m = totalMin % 60;
+        const ampm = h < 12 ? 'AM' : 'PM';
+        const displayH = h === 0 ? 12 : h > 12 ? h - 12 : h;
+        return `${String(displayH).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+    };
+    return `${toHHMM(range.start)} – ${toHHMM(range.end)}`;
+}
+
+function renderLiveClassesSlide() {
+    const listEl = document.getElementById('liveSlideLiveClassesList');
+    if (!listEl) return;
+    
+    const nowMin = getCurrentISTMinutes();
+    const live = [];
+    const upcoming = [];
+    
+    for (const [acharya, classes] of Object.entries(timetableData || {})) {
+        (classes || []).forEach(c => {
+            if (c.gana === 'इतरकार्यम्') return;
+            const range = parseTimeRange(c.time);
+            if (!range) return;
+            const inRange = (range.start <= range.end)
+                ? (nowMin >= range.start && nowMin < range.end)
+                : (nowMin >= range.start || nowMin < range.end);
+            const entry = {
+                gana: c.gana,
+                subject: c.subject,
+                acharya: acharya,
+                time: c.time,
+                timeFormatted: formatTimeForDisplay(c.time)
+            };
+            if (inRange) live.push(entry);
+            else {
+                const diff = (range.start - nowMin + 1440) % 1440;
+                if (diff > 0 && diff < 120) upcoming.push({ ...entry, diff });
+            }
+        });
+    }
+    
+    listEl.innerHTML = '';
+    
+    if (live.length > 0) {
+        live.forEach(c => {
+            const card = document.createElement('div');
+            card.style.background = 'rgba(183, 28, 28, 0.2)';
+            card.style.borderLeft = '4px solid #B71C1C';
+            card.style.borderRadius = '12px';
+            card.style.padding = '20px';
+            card.style.color = '#FFFFFF';
+            card.style.fontSize = '1.3rem';
+            card.style.lineHeight = '1.6';
+            card.innerHTML = `
+                <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
+                <div style="font-size: 1.6rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
+                <div style="font-size: 1.1rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
+                <div style="font-size: 1.1rem; color: #FFD700; margin-top: 4px;">⏰ ${c.timeFormatted}</div>
+                <div style="font-size: 0.9rem; color: #B71C1C; margin-top: 8px;">🔴 प्रचलितम् (Live Now)</div>
+            `;
+            listEl.appendChild(card);
+        });
+    } else {
+        const empty = document.createElement('div');
+        empty.style.textAlign = 'center';
+        empty.style.color = '#FFFFFF';
+        empty.style.padding = '40px';
+        empty.innerHTML = `
+            <div style="font-size: 3rem; margin-bottom: 16px;">😴</div>
+            <div style="font-size: 1.6rem; font-weight: 700; color: #FFD700; margin-bottom: 8px;">अस्मिन् समये कोऽपि पाठः न प्रचलति</div>
+            <div style="font-size: 1rem; opacity: 0.8;">No class in progress right now.</div>
+        `;
+        listEl.appendChild(empty);
+        
+        if (upcoming.length > 0) {
+            upcoming.sort((a, b) => a.diff - b.diff);
+            const next = upcoming[0];
+            const h = Math.floor(next.diff / 60);
+            const m = next.diff % 60;
+            const nextDiv = document.createElement('div');
+            nextDiv.style.marginTop = '30px';
+            nextDiv.style.textAlign = 'center';
+            nextDiv.style.color = '#FFD700';
+            nextDiv.style.fontSize = '1.2rem';
+            nextDiv.style.fontWeight = '700';
+            nextDiv.innerHTML = `आगामी पाठः — ${escapeHtml(next.subject)} (${escapeHtml(next.gana)}) • ${escapeHtml(next.acharya)} (${next.diff} निमेषानन्तरम्)`;
+            listEl.appendChild(nextDiv);
+        }
+    }
+}
+
+function renderNoticesSlide() {
+    const listEl = document.getElementById('liveSlideNoticesList');
+    if (!listEl) return;
+    
+    const notices = fetchedNotifications || [];
+    const now = new Date();
+    const todayStr = new Date(now.getTime() - (now.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    
+    const active = notices.filter(n => {
+        const sd = normalizeSheetDate(n['StartDate'] || n.date || '');
+        const ed = normalizeSheetDate(n['EndDate'] || n.date || '');
+        return sd && ed && todayStr >= sd && todayStr <= ed;
+    });
+    
+    listEl.innerHTML = '';
+    
+    if (active.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:40px; font-size:1.2rem;">कोऽपि सूचना नास्ति (No active notices)</div>';
+        return;
+    }
+    
+    active.forEach(n => {
+        const card = document.createElement('div');
+        card.style.background = 'rgba(255, 215, 0, 0.1)';
+        card.style.border = '1px solid #FFD700';
+        card.style.borderRadius = '12px';
+        card.style.padding = '20px';
+        card.style.color = '#FFFFFF';
+        card.style.fontSize = '1.2rem';
+        card.style.lineHeight = '1.6';
+        card.innerHTML = `
+            <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(n.Category || n.category || 'सूचना')}</div>
+            <div style="font-size: 1.5rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(n.Title || n.title || '')}</div>
+            <div style="font-size: 1rem; opacity: 0.9;">${escapeHtml(n.Message || n.description || n.Description || '')}</div>
+        `;
+        listEl.appendChild(card);
+    });
+}
+
+function renderUpcomingClassesSlide() {
+    const listEl = document.getElementById('liveSlideUpcomingList');
+    if (!listEl) return;
+    
+    const nowMin = getCurrentISTMinutes();
+    const todayStr = new Date().toISOString().split('T')[0];
+    
+    const upcoming = [];
+    for (const [acharya, classes] of Object.entries(timetableData || {})) {
+        (classes || []).forEach(c => {
+            if (c.gana === 'इतरकार्यम्') return;
+            const range = parseTimeRange(c.time);
+            if (!range) return;
+            const diff = (range.start - nowMin + 1440) % 1440;
+            if (diff > 0 && diff < 480) { // within 8 hours
+                upcoming.push({
+                    gana: c.gana,
+                    subject: c.subject,
+                    acharya: acharya,
+                    time: c.time,
+                    timeFormatted: formatTimeForDisplay(c.time),
+                    diff
+                });
+            }
+        });
+    }
+    
+    upcoming.sort((a, b) => a.diff - b.diff);
+    
+    listEl.innerHTML = '';
+    
+    if (upcoming.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:40px; font-size:1.2rem;">आजे कोऽपि आगामिनः पाठाः नास्ति (No upcoming classes today)</div>';
+        return;
+    }
+    
+    upcoming.slice(0, 6).forEach(c => {
+        const h = Math.floor(c.diff / 60);
+        const m = c.diff % 60;
+        const card = document.createElement('div');
+        card.style.background = 'rgba(255, 215, 0, 0.08)';
+        card.style.border = '1px solid rgba(255, 215, 0, 0.3)';
+        card.style.borderRadius = '12px';
+        card.style.padding = '20px';
+        card.style.color = '#FFFFFF';
+        card.style.fontSize = '1.2rem';
+        card.style.lineHeight = '1.6';
+        card.innerHTML = `
+            <div style="font-size: 0.85rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${c.gana}</div>
+            <div style="font-size: 1.5rem; font-weight: 700; margin: 6px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(c.subject)}</div>
+            <div style="font-size: 1rem; color: #E0E0E0;">आचार्यः ${escapeHtml(c.acharya)}</div>
+            <div style="font-size: 1.1rem; color: #FFD700; margin-top: 4px;">⏰ ${c.timeFormatted}</div>
+            <div style="font-size: 0.95rem; color: #B71C1C; margin-top: 8px;">${h} घण्टा ${m} निमेषानन्तरम्</div>
+        `;
+        listEl.appendChild(card);
+    });
+}
+
+// Initialize live display if ?mode=display URL param
+(function checkLiveDisplayMode() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'display') {
+        // Wait for data to load, then enter live display
+        const checkReady = setInterval(() => {
+            if (isDataLoaded) {
+                clearInterval(checkReady);
+                enterLiveDisplay();
+            }
+        }, 200);
+        setTimeout(() => clearInterval(checkReady), 10000);
+    } else if (window.innerWidth >= 768) {
+        startLiveDisplayIdle();
+    }
+})();

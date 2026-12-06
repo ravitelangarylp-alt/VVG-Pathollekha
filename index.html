@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
         <div class="login-tabs" role="tablist">
             <button role="tab" class="login-tab active" data-tab="login" aria-selected="true">प्रवेशः (Login)</button>
             <button role="tab" class="login-tab" data-tab="create" aria-selected="false">नूतन-प्रोफैल् निर्माणम् (Create Profile)</button>
+            <button role="tab" class="login-tab" data-tab="gana" aria-selected="false">गण-प्रमुखः (Gana Pramukha)</button>
         </div>
         
         <!-- LOGIN FORM -->
@@ -82,6 +83,38 @@
             </form>
         </div>
         
+        <!-- GANA PRAMUKHA LOGIN FORM -->
+        <div id="ganaTab" class="login-tab-panel" role="tabpanel" hidden>
+            <form id="ganaLoginForm" class="login-form">
+                <div class="form-group">
+                    <label class="form-label">गणः (Gana Name)</label>
+                    <select id="ganaSelect" class="form-control" required>
+                        <option value="">-- गणं चिनोतु (Select Gana) --</option>
+                        <option value="तपः">तपः (Tapah)</option>
+                        <option value="तेजः">तेजः (Tejah)</option>
+                        <option value="ओजः">ओजः (Ojah)</option>
+                        <option value="वर्चः">वर्चः (Varchah)</option>
+                        <option value="प्रेयः">प्रेयः (Preyah)</option>
+                        <option value="श्रेयः">श्रेयः (Shreyah)</option>
+                        <option value="भ्राजः">भ्राजः (Bhrajah)</option>
+                        <option value="यशः">यशः (Yashah)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="ganaUsername">यूजरनाम (Username)</label>
+                    <input type="text" id="ganaUsername" class="form-control" placeholder="Username" required autocomplete="username">
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label" for="ganaPin">पिन / कूटशब्द (PIN / Password)</label>
+                    <input type="password" id="ganaPin" class="form-control" placeholder="PIN / Password" required autocomplete="current-password">
+                </div>
+                
+                <button type="submit" class="btn-primary btn-login-submit" style="width: 100%;">प्रवेशः (Gana Login)</button>
+            </form>
+        </div>
+        
         <!-- CREATE PROFILE FORM -->
         <div id="createTab" class="login-tab-panel" role="tabpanel" hidden>
             <form id="createProfileForm" class="login-form">
@@ -121,6 +154,13 @@
                 <button type="submit" class="btn-primary btn-login-submit" style="width: 100%; background: var(--secondary-accent);">प्रोफैल् निर्माणम् (Create Profile)</button>
                 <p class="create-note">प्रोफैल् निर्माणानन्तरम् प्रशासकस्य अनुमोदनम् अपेक्षितम्। (Admin approval required after profile creation)</p>
             </form>
+            
+            <!-- Live Display Button (Office Screensaver) -->
+            <div style="margin-top: 24px; text-align: center; padding-top: 20px; border-top: 1px solid var(--border-light);">
+                <button class="btn-outline" id="liveDisplayBtn" style="width: 100%; padding: 14px 24px; font-size: 1rem; background: #2C1414; color: #FFD700; border-color: #FFD700;" onclick="toggleLiveDisplay()">
+                    🖥️ लाइव-प्रदर्शनम् (Live Display)
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -631,6 +671,64 @@
                 </div>
             </div>
             
+            <!-- 12.5. GANA DASHBOARD VIEW -->
+            <div id="ganaDashboardView" class="view-section" style="display: none;">
+                <div class="card" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+                        <div>
+                            <h2 class="card-title" style="margin: 0;">🏫 गण-पाठोल्लेखः (Gana Class Logger)</h2>
+                            <div id="ganaDashboardHeader" style="font-size: 1rem; color: var(--text-muted); margin-top: 4px;"></div>
+                        </div>
+                        <button class="btn-danger" onclick="logoutGana()" style="padding: 10px 20px;">निःसृतः (Logout)</button>
+                    </div>
+
+                    <!-- Today's date banner -->
+                    <div id="ganaTodayBanner" style="background: var(--bg-secondary); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 20px; font-weight: 600; color: var(--text-dark);">
+                        📅 आजः दिनाङ्कः <span id="ganaTodayDate"></span>
+                    </div>
+
+                    <!-- Class selection -->
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label class="form-label">विषयं वरयतु (Select Class)</label>
+                        <select id="ganaClassSelect" class="form-control" required onchange="onGanaClassChanged()">
+                            <option value="">-- पाठं चिनोतु (Select Subject-Acharya) --</option>
+                        </select>
+                        <div id="ganaScheduledTimeDisplay" style="margin-top: 10px; padding: 10px; background: #FDF8F6; border: 1px solid var(--border-medium); border-radius: var(--radius-sm); font-size: 0.9rem; color: var(--text-dark);">
+                            <strong>Scheduled Time:</strong> <span id="ganaScheduledTimeValue" style="font-family: monospace;">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Actual timing form -->
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft); margin-bottom: 24px;">
+                        <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">अस्मिन् पाठस्य वास्तविक-समयः (Actual Timing)</h3>
+                        <form id="ganaTimingForm" class="login-form">
+                            <div class="form-group">
+                                <label class="form-label" for="ganaActualStart">प्रारम्भ-समयः (Actual Start Time) *</label>
+                                <input type="time" id="ganaActualStart" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="ganaActualEnd">समाप्ति-समयः (Actual End Time) *</label>
+                                <input type="time" id="ganaActualEnd" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="ganaRemarks">टिप्पणी (Remarks - Optional)</label>
+                                <input type="text" id="ganaRemarks" class="form-control" placeholder="उदा: विलम्बः / अनुपस्थितः / सम्यक्">
+                            </div>
+                            <button type="submit" class="btn-primary" style="width: auto; padding: 12px 24px;">लिखतु (Log Class)</button>
+                        </form>
+                    </div>
+
+                    <!-- Today's submitted entries -->
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-soft);">
+                        <h3 style="color: var(--primary-brand); margin: 0 0 16px 0; font-family: 'Playfair Display', serif;">आजे प्रविष्टानि पाठानि (Today's Logged Classes)</h3>
+                        <div id="ganaLogsList" style="display: flex; flex-direction: column; gap: 10px;">
+                            <!-- Entries injected here -->
+                            <div style="text-align: center; color: var(--text-muted); padding: 20px;">कोऽपि पाठः अद्य लिप्तः न अस्ति। (No classes logged today)</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- 10. DATA ENTRY FORM VIEW -->
 <div id="entryFormSection" class="view-section" style="display:none;">
     <h2 class="section-title">पाठोल्लेख-प्रपत्रम् <br><span id="loggedInAcharya" style="color: var(--secondary-accent); font-size: 1.6rem;"></span></h2>
@@ -1200,7 +1298,78 @@
     </div>
 </div>
 
+<!-- Live Display Screensaver Overlay -->
+<div id="liveDisplayOverlay" style="display: none; position: fixed; inset: 0; z-index: 99999; background: #0A0A08; color: #FFFFFF; justify-content: center; align-items: center; font-family: 'Tiro Devanagari Sanskrit', serif; overflow: hidden;">
+    <!-- Slide Progress Bar -->
+    <div id="liveDisplayProgress" style="position: absolute; top: 0; left: 0; width: 0%; height: 4px; background: #FFD700; transition: width 6s linear; z-index: 10;"></div>
+    
+    <!-- Exit Button (top right) -->
+    <button onclick="exitLiveDisplay()" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #FFFFFF; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; z-index: 20;">पिदधातु (Exit)</button>
+    <button onclick="exitLiveDisplay()" id="liveDisplayLoginBtn" style="position: absolute; bottom: 20px; right: 20px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #FFFFFF; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; z-index: 20;">📝 गण-पाठोल्लेखः (Login)</button>
+
+    <div id="liveDisplayContent" style="width: 92vw; max-width: 1100px; height: 85vh; max-height: 700px; display: flex; flex-direction: column; z-index: 10;">
+        <!-- Header: Clock + Date -->
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; border-bottom: 2px solid #FFD700; background: rgba(139, 38, 29, 0.2);">
+            <div style="display: flex; flex-direction: column; gap: 4px;">
+                <div id="liveDisplayClock" style="font-size: 3rem; font-weight: 700; letter-spacing: 2px; color: #FFD700; font-family: 'Playfair Display', serif;">--:--:--</div>
+                <div id="liveDisplayDate" style="font-size: 1.1rem; color: #FFFFFF;">IST • आजः दिनाङ्कः</div>
+            </div>
+            <div style="text-align: right; font-size: 0.9rem; color: #B0B0B0; line-height: 1.4;">
+                <div>वेदविज्ञानगुरुकुलम्</div>
+                <div style="font-size: 0.8rem; opacity: 0.7;">वर्तमान-सूचना-पटलम्</div>
+            </div>
+        </div>
+
+        <!-- Slides Container -->
+        <div id="liveDisplaySlides" style="flex: 1; overflow: hidden; position: relative; background: #0A0A08;">
+            <!-- Slide 1: Live Classes -->
+            <div class="liveDisplaySlide" id="liveSlideLiveClasses" style="display: none; padding: 30px;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
+                    <span style="font-size: 2rem; animation: pulse 1.5s infinite;">🔴</span>
+                    <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">वर्तमानाः पाठाः (Live Classes Now)</h2>
+                </div>
+                <div id="liveSlideLiveClassesList" style="display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Slide 2: Official Notices -->
+            <div class="liveDisplaySlide" id="liveSlideNotices" style="display: none; padding: 30px;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
+                    <span style="font-size: 2rem;">📢</span>
+                    <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">सूचना-फलकम् (Official Notices)</h2>
+                </div>
+                <div id="liveSlideNoticesList" style="display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Slide 3: Upcoming Classes -->
+            <div class="liveDisplaySlide" id="liveSlideUpcoming" style="display: none; padding: 30px;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 24px;">
+                    <span style="font-size: 2rem;">⏰</span>
+                    <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0; font-family: 'Playfair Display', serif;">आगामिनः पाठाः (Upcoming Classes)</h2>
+                </div>
+                <div id="liveSlideUpcomingList" style="display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Empty / Loading -->
+            <div id="liveSlideEmpty" style="display: none; padding: 30px; text-align: center;">
+                <div style="font-size: 4rem; margin-bottom: 16px;">🕐</div>
+                <h2 style="color: #FFD700; font-size: 1.8rem; margin: 0;">दत्तांशः लोड्यते... (Loading Data...)</h2>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding: 16px 30px; border-top: 1px solid #333; background: rgba(0,0,0,0.3); font-size: 0.85rem; color: #888; text-align: center;">
+            वेदविज्ञानगुरुकुलम् • स्वचालित-प्रदर्शनम् • क्लिक् कुरु वा कुंजी-दबन् निर्गमन्तु
+        </div>
+    </div>
+</div>
+
 <script src="data.js"></script>
-<script src="script.js?v=7"></script>
+<script src="script.js?v=8"></script>
 </body>
 </html>

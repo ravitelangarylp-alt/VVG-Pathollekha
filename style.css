@@ -2946,3 +2946,56 @@ td {
         transform: translateX(-50%);
     }
 }
+
+/* ============================================================
+   GANA DASHBOARD STYLES
+   ============================================================ */
+#ganaDashboardView .card-title {
+    color: var(--primary-brand);
+}
+
+#ganaDashboardView .btn-danger {
+    background: #B71C1C;
+    color: #FFFFFF;
+    border: none;
+}
+
+#ganaDashboardView .btn-danger:hover {
+    background: #D95D16;
+}
+
+#ganaScheduledTimeDisplay {
+    display: none;
+}
+
+#ganaLogsList > div:first-child {
+    /* style for empty state handled inline */
+}
+
+/* ============================================================
+   LIVE DISPLAY / SCREENSAVER STYLES
+   ============================================================ */
+#liveDisplayOverlay {
+    font-family: 'Tiro Devanagari Sanskrit', 'Playfair Display', serif;
+}
+
+#liveDisplayOverlay .liveDisplaySlide {
+    animation: slideFade 0.6s ease-in-out;
+}
+
+@keyframes slideFade {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Pulse animation for live indicator */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Hide floating buttons during live display */
+#liveDisplayOverlay ~ #floatingAskAiBtn,
+#liveDisplayOverlay ~ #floatingLiveBtn {
+    display: none !important;
+}
