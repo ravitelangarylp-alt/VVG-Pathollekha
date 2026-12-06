@@ -3000,3 +3000,11 @@ td {
 #liveDisplayOverlay ~ #floatingLiveBtn {
     display: none !important;
 }
+
+/* Hide Live Display button on mobile (Android WebView) */
+@media (max-width: 768px) {
+    #liveDisplayBtn,
+    .live-display-btn {
+        display: none !important;
+    }
+}

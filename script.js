@@ -6772,6 +6772,7 @@ let liveDisplaySlideIndex = 0;
 let liveDisplayRotationTimer = null;
 let liveDisplayDataRefreshTimer = null;
 let liveDisplayIdleTimer = null;
+let liveDisplayIdleHandler = null;
 const LIVE_DISPLAY_IDLE_MS = 60000; // 60 seconds
 const LIVE_DISPLAY_SLIDE_MS = 6000; // 6 seconds
 const LIVE_DISPLAY_REFRESH_MS = 300000; // 5 minutes
@@ -6888,7 +6889,7 @@ function stopLiveDisplayDataRefresh() {
 
 function startLiveDisplayIdle() {
     stopLiveDisplayIdle();
-    const resetIdle = () => {
+    liveDisplayIdleHandler = () => {
         if (!liveDisplayActive && window.innerWidth >= 768) {
             stopLiveDisplayIdle();
             startLiveDisplayIdle();
@@ -6896,7 +6897,7 @@ function startLiveDisplayIdle() {
     };
     
     const events = ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'];
-    events.forEach(evt => document.addEventListener(evt, resetIdle, true));
+    events.forEach(evt => document.addEventListener(evt, liveDisplayIdleHandler, true));
     
     liveDisplayIdleTimer = setTimeout(() => {
         if (!liveDisplayActive && window.innerWidth >= 768) {
@@ -6910,8 +6911,11 @@ function stopLiveDisplayIdle() {
         clearTimeout(liveDisplayIdleTimer);
         liveDisplayIdleTimer = null;
     }
-    const events = ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'];
-    events.forEach(evt => document.removeEventListener(evt, () => {}, true));
+    if (liveDisplayIdleHandler) {
+        const events = ['mousemove', 'keydown', 'scroll', 'click', 'touchstart'];
+        events.forEach(evt => document.removeEventListener(evt, liveDisplayIdleHandler, true));
+        liveDisplayIdleHandler = null;
+    }
 }
 
 function renderLiveSlide(index) {
