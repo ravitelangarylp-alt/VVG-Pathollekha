@@ -155,31 +155,40 @@ function handleLoginRoleChange() {
 
 async function handleLogin(event) {
     event.preventDefault();
-    
-    // Check if data is loaded
-    if (!isDataLoaded) {
-        alert("दत्तांशः आगच्छन् अस्ति... कृपया क्षणम् प्रतीक्षतु। (Data loading... please wait)");
-        return;
-    }
-    
-    const role = getSelectedRole();
-    const username = document.getElementById('loginUsername').value.trim();
-    const pin = document.getElementById('loginPin').value.trim();
-    
-    if (role !== 'gana' && !username) return alert("कृपया यूजरनाम लिखें!");
-    if (!pin) return alert("कृपया पासवर्ड/फोन नंबर लिखें!");
-    
+
     const btn = event.target.querySelector('button[type="submit"]');
     const origText = btn.innerText;
-    btn.innerText = "प्रवेशयतु...";
-    btn.disabled = true;
-    
-    // Normalize entered password (phone number)
-    const normalizedPin = normalizePhone(pin);
-    
+
+    // Show/hide error message helper
+    const errEl = document.getElementById('loginErrorMsg');
+    const showErr = (msg) => { if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; } };
+    const hideErr = () => { if (errEl) { errEl.style.display = 'none'; } };
+
     try {
+        hideErr();
+
+        const role = getSelectedRole();
+        const username = document.getElementById('loginUsername').value.trim();
+        const pin = document.getElementById('loginPin').value.trim();
+
+        // Manual validation (novalidate on form, so we validate manually)
+        if (role !== 'gana' && !username) { showErr("कृपया यूजरनाम लिखें! (Please enter username)"); btn.innerText = origText; btn.disabled = false; return; }
+        if (!pin) { showErr("कृपया पासवर्ड/फोन नंबर लिखें! (Please enter PIN/password)"); btn.innerText = origText; btn.disabled = false; return; }
+
+        // Ensure data is loaded before proceeding (load from cache instantly, refresh in background)
+        if (!isDataLoaded) {
+            btn.innerText = "सम्पर्कः क्रियते...";
+            btn.disabled = true;
+            await ensureDataLoaded();
+        }
+
+        btn.innerText = "प्रवेशयतु...";
+        btn.disabled = true;
+
+        // Normalize entered password (phone number)
+        const normalizedPin = normalizePhone(pin);
+
         if (role === 'admin') {
-            // Admin login: username must be "admin" (case-insensitive), password from settingsData or default 9999
             const adminUser = username.toLowerCase().trim();
             const adminPass = settingsData['AdminPassword'] || '9999';
             if (adminUser === 'admin' && pin === String(adminPass).trim()) {
@@ -191,42 +200,44 @@ async function handleLogin(event) {
                 document.getElementById('floatingAskAiBtn').style.display = 'block';
                 document.getElementById('floatingLiveBtn').style.display = 'block';
             } else {
-                alert("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
+                showErr("असमीचीनः प्रशासक-यूजरनाम/पासवर्ड!");
+                btn.innerText = origText;
+                btn.disabled = false;
             }
         } else if (role === 'acharya') {
-            // Acharya login: check Username (case-insensitive) OR exact Sanskrit Name
             const enteredInput = username.trim();
             const enteredLower = enteredInput.toLowerCase();
             const normalizedPin = normalizePhone(pin);
-            
-            // Find matching acharya from raw data
+
             const matchedAcharya = acharyasData.find(a => {
                 if (!a.Name) return false;
                 const usernameMatch = String(a.Username || '').trim().toLowerCase() === enteredLower;
                 const nameMatch = String(a.Name || '').trim() === enteredInput;
                 return usernameMatch || nameMatch;
             });
-            
+
             if (matchedAcharya) {
                 const storedPassword = normalizePhone(String(matchedAcharya.Password || "").trim());
                 if (storedPassword === normalizedPin) {
                     isAdmin = false;
-                    currentLoggedIn = matchedAcharya.Name; // Official Sanskrit name from sheet
+                    currentLoggedIn = matchedAcharya.Name;
                     saveSession({ name: matchedAcharya.Name, role: 'acharya', timestamp: Date.now() });
                     hideLoginGateway();
                     initializeApp();
                     document.getElementById('floatingAskAiBtn').style.display = 'block';
                     document.getElementById('floatingLiveBtn').style.display = 'block';
-                    // Show pending lessons popup after login for this acharya
                     checkAndShowPendingAcharyasPopup();
                 } else {
-                    alert("असमीचीनः फोन नंबर/पिन!");
+                    showErr("असमीचीनः फोन नंबर/पिन!");
+                    btn.innerText = origText;
+                    btn.disabled = false;
                 }
             } else {
-                alert("यूजरनाम/नाम न लब्धः (Username or Sanskrit name not found)!");
+                showErr("यूजरनाम/नाम न लब्धः (Username or Sanskrit name not found)!");
+                btn.innerText = origText;
+                btn.disabled = false;
             }
         } else if (role === 'parent') {
-            // Parent login - for now just allow with any PIN (future: verify against student data)
             isAdmin = false;
             currentLoggedIn = username;
             saveSession({ name: username, role: 'parent', timestamp: Date.now() });
@@ -235,41 +246,34 @@ async function handleLogin(event) {
             document.getElementById('floatingAskAiBtn').style.display = 'block';
             document.getElementById('floatingLiveBtn').style.display = 'block';
         } else if (role === 'gana') {
-            // Gana login
             const ganaSelect = document.getElementById('ganaRoleSelect');
             const gana = ganaSelect ? ganaSelect.value.trim() : '';
-            if (!gana) return alert("कृपया गणं चिनोतु! (Please select a Gana)");
-            
-            // Map Gana name to Gana_Users username
+            if (!gana) { showErr("कृपया गणं चिनोतु! (Please select a Gana)"); btn.innerText = origText; btn.disabled = false; return; }
+
             const ganaToUsername = {
                 'तपः': 'tapas',
                 'तेजः': 'tejas',
                 'ओजः': 'ojas',
                 'वर्चः': 'varchas',
-                'प्रेयः': 'preyas',
+                'प्रेयः': 'preyah',
                 'श्रेयः': 'shreyas',
                 'भ्राजः': 'bhrajas',
                 'यशः': 'yashas'
             };
             const ganaUsername = ganaToUsername[gana] || gana;
-            
-            const btn = event.target.querySelector('button[type="submit"]');
-            const origText = btn.innerText;
-            btn.innerText = "प्रवेशयतु...";
-            btn.disabled = true;
-            
+
             try {
                 const formData = new URLSearchParams();
                 formData.append('action', 'ganaLogin');
                 formData.append('username', ganaUsername);
                 formData.append('password', pin);
                 formData.append('gana', gana);
-                
+
                 const response = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: formData });
                 const result = await response.text();
                 let res;
                 try { res = JSON.parse(result); } catch (e) { res = { status: 'error', message: result }; }
-                
+
                 if (res.status === 'success' && res.gana) {
                     isGana = true;
                     currentGana = res.gana;
@@ -278,25 +282,34 @@ async function handleLogin(event) {
                     hideLoginGateway();
                     showGanaDashboard();
                 } else {
-                    alert(res.message || "गण-प्रमुखः प्रवेशे दोषः जातः। (Gana login failed)");
+                    showErr(res.message || "गण-प्रमुखः प्रवेशे दोषः जातः। (Gana login failed)");
+                    btn.innerText = origText;
+                    btn.disabled = false;
                 }
             } catch (e) {
                 console.error("Gana login error:", e);
-                alert("नेटवर्क-दोषः। कृपया पुनः प्रयत्नतु। (Network error)");
-            } finally {
+                showErr("नेटवर्क-दोषः। कृपया पुनः प्रयत्नतु। (Network error)");
                 btn.innerText = origText;
                 btn.disabled = false;
             }
         }
-    } catch (e) {
-        console.error("Login error:", e);
-        // Don't show alert for non-critical post-login errors - login may have succeeded
-        // alert("दोषः जातः!");
-    } finally {
+    } catch (err) {
+        console.error("Login error:", err);
+        showErr("दोषः जातः। कृपया पुनः प्रयत्नतु। (Error, please try again)");
         btn.innerText = origText;
         btn.disabled = false;
+    } finally {
+        // Final safety net: ensure button is re-enabled if still disabled
+        setTimeout(() => {
+            const b = document.querySelector('#loginForm button[type="submit"]');
+            if (b && b.disabled) {
+                b.disabled = false;
+                b.innerText = 'प्रवेशः (Login)';
+            }
+        }, 100);
     }
 }
+
 
 async function handleGanaLogin(event) {
     event.preventDefault();
@@ -1067,10 +1080,23 @@ function normalizePhone(val) {
 }
 
 window.onload = function() {
+    // Instant boot: load cached data from localStorage if available
+    try {
+        const cached = localStorage.getItem('vvg_cached_data');
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            applyCachedData(parsed);
+            isDataLoaded = true;
+            updateLoginButtonState();
+        }
+    } catch (e) {
+        console.error("Cache boot error:", e);
+    }
+
     // Check for existing session
     if (restoreSession()) {
-        // Session exists, fetch data then initialize appropriate view
-        fetchDataFromGoogleSheets().then(() => {
+        // Session exists, refresh data in background then initialize appropriate view
+        fetchAndCacheData().then(() => {
             if (isGana) {
                 showGanaDashboard();
             } else {
@@ -1081,11 +1107,10 @@ window.onload = function() {
             showLoginGateway();
         });
     } else {
-        // No session, show login gateway
+        // No session, show login gateway immediately (button already enabled from cache)
         showLoginGateway();
-        // Still fetch data in background for dropdowns etc, then initialize app UI
-        fetchDataFromGoogleSheets().then(() => {
-            // Initialize UI components but stay on login gateway
+        // Refresh data in background for dropdowns etc
+        fetchAndCacheData().then(() => {
             populateAcharyaDropdowns();
             setupPareeksheDropdown();
             updateTodayView();
@@ -1098,7 +1123,7 @@ window.onload = function() {
             updateLoginButtonState();
         });
     }
-    
+
     // Setup login form handlers
     const loginForm = document.getElementById('loginForm');
     if (loginForm) {
@@ -1355,6 +1380,150 @@ function setupDailyReminder() {
     document.getElementById('reminderBanner').style.display = 'none'; alert("अलारम्-सञ्चिका (Alarm file) अवतीर्णा अस्ति। कृपया 'Save' नोदयतु!");
 }
 
+function ensureDataLoaded() {
+    return new Promise((resolve, reject) => {
+        // If already loaded, resolve immediately
+        if (isDataLoaded) {
+            resolve();
+            return;
+        }
+
+        // Try loading from localStorage cache first (instant boot)
+        try {
+            const cached = localStorage.getItem('vvg_cached_data');
+            if (cached) {
+                const parsed = JSON.parse(cached);
+                applyCachedData(parsed);
+                isDataLoaded = true;
+                updateLoginButtonState();
+                resolve();
+                // Refresh in background
+                fetchAndCacheData().then(() => resolve()).catch(() => resolve());
+                return;
+            }
+        } catch (e) {
+            console.error("Cache read error:", e);
+        }
+
+        // No cache: fetch from server with timeout + retry
+        fetchAndCacheData().then(() => resolve()).catch(err => {
+            // Mark loaded anyway so login isn't blocked forever
+            isDataLoaded = true;
+            updateLoginButtonState();
+            reject(err);
+        });
+    });
+}
+
+function fetchAndCacheData() {
+    return new Promise((resolve, reject) => {
+        const attempt = (retryCount) => {
+            const cacheBuster = GOOGLE_SCRIPT_URL + (GOOGLE_SCRIPT_URL.includes('?') ? '&' : '?') + 't=' + new Date().getTime();
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+            fetch(cacheBuster, { signal: controller.signal })
+                .then(res => res.json())
+                .then(data => {
+                    clearTimeout(timeoutId);
+                    // Cache the data
+                    try {
+                        localStorage.setItem('vvg_cached_data', JSON.stringify(data));
+                    } catch (e) { console.error("Cache write error:", e); }
+                    applyCachedData(data);
+                    isDataLoaded = true;
+                    updateLoginButtonState();
+                    renderLatestNoticeBanner();
+                    resolve();
+                })
+                .catch(err => {
+                    clearTimeout(timeoutId);
+                    if (retryCount > 0) {
+                        // Retry once
+                        attempt(retryCount - 1);
+                    } else {
+                        console.error("Fetch failed after retries:", err);
+                        isDataLoaded = true;
+                        updateLoginButtonState();
+                        reject(err);
+                    }
+                });
+        };
+        attempt(1); // 1 retry = 2 attempts total
+    });
+}
+
+function applyCachedData(data) {
+    fetchedLogs = data.logs || []; fetchedLogs.forEach(log => { log.normalizedDate = normalizeSheetDate(log['दिनाङ्कः (Date)']); });
+    fetchedNotifications = data.notifications || [];
+    studentsData = (data.students || []).map(s => ({name: s.Name, vibhaga: s.Vibhaga, gana: s.Gana, vedapatha: s.Vedapatha, rowIdx: s.rowIdx}));
+    acharyaPasswords = {}; vedaAcharyaMapping = {}; acharyaUsernameMap = {}; acharyasData = [];
+
+    (data.acharyas || []).forEach(a => {
+        if(!a.Name) return;
+        const rawPassword = String(a.Password || "").trim();
+        const normalizedPassword = normalizePhone(rawPassword);
+        acharyaPasswords[a.Name] = rawPassword;
+        if(a.Vedapatha_Mapping && a.Vedapatha_Mapping !== "-") vedaAcharyaMapping[a.Name] = a.Vedapatha_Mapping;
+        acharyasData.push(a);
+        const usernameKey = (a.Username || "").toString().toLowerCase().trim();
+        const nameKey = a.Name.toString().trim();
+        if (usernameKey) {
+            acharyaUsernameMap[usernameKey] = {
+                sanskritName: a.Name,
+                password: normalizedPassword
+            };
+        }
+        if (nameKey) {
+            acharyaUsernameMap[nameKey.toLowerCase()] = {
+                sanskritName: a.Name,
+                password: normalizedPassword
+            };
+        }
+    });
+
+    timetableData = {};
+    (data.timetable || []).forEach(t => { if(!t.Acharya) return; if(!timetableData[t.Acharya]) timetableData[t.Acharya] = []; timetableData[t.Acharya].push({gana: t.Gana || "", time: t.Time || "", subject: t.Subject || "", vibhaga: t.Vibhaga || "", rowIdx: t.rowIdx}); });
+    holidaysData = data.holidays || []; holidaysData.forEach(h => { h.normalizedDate = normalizeSheetDate(h.Date); });
+    messagesData = data.messages || []; avalokanamData = data.avalokanam || []; charitryaData = data.charitrya || []; pareeksheData = data.veda_pareekshe || [];
+    allSettingsArray = data.settings || [];
+    settingsData = {}; (data.settings || []).forEach(row => { if(row.Category) settingsData[row.Category] = row.Value; });
+
+    if (Array.isArray(data.notices)) {
+        const notices = data.notices.map(r => ({
+            id: r.ID || r.id || 'notice_' + Date.now(),
+            title: r.Title || r.title || '',
+            category: r.Category || r.category || 'general',
+            date: r.Date || r.date || '',
+            description: r.Description || r.description || ''
+        }));
+        saveNoticesData(notices);
+    }
+
+    if (Array.isArray(data.syllabus)) {
+        const syllabusData = {};
+        data.syllabus.forEach(r => {
+            const subjectKey = r.SubjectKey || r.subjectKey;
+            if (!subjectKey) return;
+            if (!syllabusData[subjectKey]) syllabusData[subjectKey] = [];
+            syllabusData[subjectKey].push({
+                id: r.ID || r.id || `${subjectKey}__${SEMESTER_PAKSHAS.indexOf(r.Paksha || r.paksha)}`,
+                paksha: r.Paksha || r.paksha || '',
+                topic: r.Topic || r.topic || '',
+                completed: String(r.Completed || r.completed || '').toLowerCase() === 'true'
+            });
+        });
+        Object.keys(syllabusData).forEach(key => {
+            syllabusData[key].sort((a, b) => SEMESTER_PAKSHAS.indexOf(a.paksha) - SEMESTER_PAKSHAS.indexOf(b.paksha));
+        });
+        saveSyllabusData(syllabusData);
+    }
+
+    acharyaCVData = data.acharya_cv || [];
+    acharyaContributionsData = data.acharya_contributions || [];
+    ganaLogsData = data.gana_logs || [];
+}
+
 function fetchDataFromGoogleSheets() {
     return new Promise((resolve, reject) => {
         const cacheBuster = GOOGLE_SCRIPT_URL + (GOOGLE_SCRIPT_URL.includes('?') ? '&' : '?') + 't=' + new Date().getTime();
@@ -1438,6 +1607,8 @@ function fetchDataFromGoogleSheets() {
             ganaLogsData = data.gana_logs || [];
             
             isDataLoaded = true;
+            // Cache data for instant boot on next page load
+            try { localStorage.setItem('vvg_cached_data', JSON.stringify(data)); } catch (e) { console.error("Cache write error:", e); }
             updateLoginButtonState();
             renderLatestNoticeBanner();
             // Refresh UI if those views are currently open
@@ -1459,8 +1630,8 @@ function fetchDataFromGoogleSheets() {
 function updateLoginButtonState() {
     const loginBtn = document.querySelector('#loginForm button[type="submit"]');
     if (loginBtn) {
-        loginBtn.disabled = !isDataLoaded;
-        loginBtn.innerText = isDataLoaded ? 'प्रवेशः (Login)' : 'आगम्यते... (Loading)';
+        loginBtn.disabled = false; // Never block login based on data load state
+        loginBtn.innerText = 'प्रवेशः (Login)';
     }
 }
 

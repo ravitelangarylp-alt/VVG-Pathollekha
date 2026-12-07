@@ -13,7 +13,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
         
         <!-- LOGIN FORM -->
         <div id="loginTab" class="login-tab-panel" role="tabpanel">
-            <form id="loginForm" class="login-form">
+            <form id="loginForm" class="login-form" novalidate>
                 <div class="form-group">
                     <label class="form-label">भूमिका (Role)</label>
                     <div class="role-pills" role="radiogroup" aria-label="Select role">
@@ -78,6 +78,9 @@
                         </select>
                     </div>
                 </div>
+
+                <!-- Login error message (shown on validation/network failure) -->
+                <div id="loginErrorMsg" style="display: none; margin-top: 12px; padding: 10px 14px; background: #FFEBEE; border: 1px solid #B71C1C; border-radius: 10px; color: #B71C1C; font-size: 0.9rem; font-weight: 600; text-align: center;"></div>
                 
                 <!-- Username input (hidden for Gana role) -->
                 <div id="usernameGroup" style="display: block;">
@@ -112,7 +115,7 @@
         
         <!-- GANA PRAMUKHA LOGIN FORM -->
         <div id="ganaTab" class="login-tab-panel" role="tabpanel" hidden>
-            <form id="ganaLoginForm" class="login-form">
+            <form id="ganaLoginForm" class="login-form" novalidate>
                 <div class="form-group">
                     <label class="form-label">गणः (Gana Name)</label>
                     <select id="ganaSelect" class="form-control" required>
@@ -1469,6 +1472,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="script.js?v=16"></script>
+<script src="script.js?v=17"></script>
 </body>
 </html>
