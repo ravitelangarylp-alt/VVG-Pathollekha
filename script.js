@@ -7461,7 +7461,7 @@ function resetProgressBar() {
 function startLiveDisplayDataRefresh() {
     stopLiveDisplayDataRefresh();
     liveDisplayDataRefreshTimer = setInterval(() => {
-        fetchDataFromGoogleSheets().then(() => {
+        fetchAndCacheData().then(() => {
             if (liveDisplayActive) {
                 renderLiveSlide(liveDisplaySlideIndex);
             }
@@ -7647,37 +7647,42 @@ function renderLiveClassesSlide() {
 function renderNoticesSlide() {
     const listEl = document.getElementById('liveSlideNoticesList');
     if (!listEl) return;
-    
-    const notices = fetchedNotifications || [];
-    const now = new Date();
-    const todayStr = new Date(now.getTime() - (now.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
-    
-    const active = notices.filter(n => {
-        const sd = normalizeSheetDate(n['StartDate'] || n.date || '');
-        const ed = normalizeSheetDate(n['EndDate'] || n.date || '');
-        return sd && ed && todayStr >= sd && todayStr <= ed;
-    });
-    
-    listEl.innerHTML = '';
-    
-    if (active.length === 0) {
+
+    // Use same data source as Notice Board tab: getNoticesData() (localStorage cache)
+    const notices = getNoticesData() || [];
+
+    if (notices.length === 0) {
         listEl.innerHTML = '<div style="text-align:center; color:#FFFFFF; padding:30px; font-size:1.1rem;">कोऽपि सूचना नास्ति (No active notices)</div>';
         return;
     }
-    
-    active.forEach(n => {
+
+    // Sort by date descending (newest first), limit to 6
+    const sorted = [...notices].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 6);
+
+    listEl.innerHTML = '';
+
+    sorted.forEach(n => {
+        const cat = getCategoryBadge(n.category || n.Category || 'general');
+        const noticeDate = n.date || n.Date || '';
+        const formattedDate = noticeDate ? getSanskritDayAndDate(noticeDate) : '—';
+
         const card = document.createElement('div');
         card.style.background = 'rgba(255, 215, 0, 0.1)';
         card.style.border = '1px solid #FFD700';
         card.style.borderRadius = '10px';
         card.style.padding = '14px 16px';
         card.style.color = '#FFFFFF';
-        card.style.fontSize = '1.1rem';
+        card.style.fontSize = '1.05rem';
         card.style.lineHeight = '1.5';
         card.innerHTML = `
-            <div style="font-size: 0.75rem; color: #FFD700; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">${escapeHtml(n.Category || n.category || 'सूचना')}</div>
-            <div style="font-size: 1.3rem; font-weight: 700; margin: 4px 0 3px 0; font-family: 'Playfair Display', serif;">${escapeHtml(n.Title || n.title || '')}</div>
-            <div style="font-size: 0.9rem; opacity: 0.9;">${escapeHtml(n.Message || n.description || n.Description || '')}</div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                <span style="background: ${cat.bg}; color: ${cat.text}; padding: 3px 8px; border-radius: var(--radius-pill); font-size: 0.65rem; font-weight: 700; text-transform: uppercase; flex-shrink: 0;">
+                    ${cat.icon} ${cat.label}
+                </span>
+                <span style="font-size: 0.75rem; color: #B0B0B0; margin-left: auto;">${formattedDate}</span>
+            </div>
+            <div style="font-size: 1.25rem; font-weight: 700; margin: 3px 0 4px 0; font-family: 'Playfair Display', serif;">${escapeHtml(n.title || n.Title || '')}</div>
+            <div style="font-size: 0.9rem; opacity: 0.95;">${escapeHtml(n.message || n.Message || n.description || n.Description || '')}</div>
         `;
         listEl.appendChild(card);
     });
@@ -7745,14 +7750,16 @@ function renderUpcomingClassesSlide() {
 (function checkLiveDisplayMode() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'display') {
-        // Wait for data to load, then enter live display
-        const checkReady = setInterval(() => {
-            if (isDataLoaded) {
-                clearInterval(checkReady);
-                enterLiveDisplay();
-            }
-        }, 200);
-        setTimeout(() => clearInterval(checkReady), 10000);
+        // Fetch fresh data immediately (with retry), then enter live display
+        fetchAndCacheData().then(() => {
+            enterLiveDisplay();
+            // Re-render whenever data refreshes
+            startLiveDisplayDataRefresh();
+        }).catch(() => {
+            // Even if fetch fails, still enter live display (may show cached/empty data)
+            enterLiveDisplay();
+            startLiveDisplayDataRefresh();
+        });
     } else if (window.innerWidth >= 768) {
         startLiveDisplayIdle();
     }
