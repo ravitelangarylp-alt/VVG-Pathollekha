@@ -2552,9 +2552,9 @@ function buildAttendancePopoverHtml(student, dateStr, bd) {
         <tbody>${rowsHtml}</tbody>
     </table>
     <div class="att-popover-summary">
-        लिखितः ${bd.loggedCount} / ${bd.rows.length} पाठाः &bull; उपस्थितः ${bd.presentCount}
+        लिखिताः: ${bd.loggedCount} / ${bd.rows.length} पाठाः &bull; उपस्थितः ${bd.presentCount}
     </div>
-    <div class="att-popover-hint">बाह्यं क्लिक् करतु वा Esc दबैत् &mdash; Tap outside or press Esc to close</div>
+    <div class="att-popover-hint">पिधातुं बहिः नुदतु — Tap outside or press Esc to close</div>
     `;
 }
 
