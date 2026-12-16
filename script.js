@@ -1725,6 +1725,7 @@ function checkAndShowPendingAcharyasPopup() {
 // UI VIEW NAVIGATION ENGINE
 // ----------------------------------------------------
 function showSection(sectionId) {
+    hideAttendanceDetailPopover();
     document.querySelectorAll('.view-section').forEach(sec => sec.style.display = 'none');
     
     const targetSec = document.getElementById(sectionId);
@@ -2334,6 +2335,7 @@ function setAttendanceGana(gana) {
 }
 
 function renderAttendanceMatrix() {
+    hideAttendanceDetailPopover();
     const monthPicker = document.getElementById('attMonthPicker');
     if (!monthPicker) return;
     
@@ -2401,49 +2403,34 @@ function renderAttendanceMatrix() {
         for (let day = 1; day <= daysInMonth; day++) {
             const dateStr = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             
-            // Find logs for this student on this date
-            const logsForDay = fetchedLogs.filter(log => {
-                if (log.normalizedDate !== dateStr) return false;
-                const logGana = log['गणः (Class/Gana)'] || '';
-                const logSubject = log['विषयः (Subject)'] || '';
-                
-                let isExpected = false;
-                if (currentAttendanceGana && logGana.includes(currentAttendanceGana)) isExpected = true;
-                if (!isExpected && student.vedapatha && logSubject.includes(student.vedapatha)) isExpected = true;
-                
-                return isExpected;
-            });
+            // Find logs for this student on this date (only classes where पाठोल्लेखः was submitted)
+            const bd = buildStudentDayBreakdown(student, dateStr);
+            const loggedCount = bd.loggedCount;
+            const presentCount = bd.presentCount;
+            
+            const dateAttr = escapeHtml(dateStr);
+            const nameAttr = escapeHtml(name);
+            const baseStyle = 'padding: 6px 4px; text-align: center; font-weight: 700; border-radius: 6px;';
             
             let cellHtml = '';
-            if (logsForDay.length === 0) {
-                cellHtml = `<td style="padding: 6px 4px; text-align: center; color: #9CA3AF; font-size: 0.9rem;">—</td>`;
+            if (loggedCount === 0) {
+                // No Acharya has submitted पाठोल्लेखः for any class of this student's Gana today
+                cellHtml = `<td class="att-cell att-unlogged" data-date="${dateAttr}" data-student="${nameAttr}" data-gana="${escapeHtml(student.gana || "")}" style="${baseStyle} color: #9CA3AF; font-size: 1.1rem;">-</td>`;
+            } else if (presentCount === loggedCount) {
+                // All logged classes present - Green
+                cellHtml = `<td class="att-cell att-present" data-date="${dateAttr}" data-student="${nameAttr}" data-gana="${escapeHtml(student.gana || "")}" style="${baseStyle} background: #E8F5E9; border: 1px solid #E0E0E0; color: #1B5E20;">
+                    ✓
+                </td>`;
+            } else if (presentCount > 0) {
+                // Partial - Yellow
+                cellHtml = `<td class="att-cell att-partial" data-date="${dateAttr}" data-student="${nameAttr}" data-gana="${escapeHtml(student.gana || "")}" style="${baseStyle} background: #FFFDE7; border: 1px solid #E0E0E0; color: #B76E00; font-size: 1rem;">
+                    ~
+                </td>`;
             } else {
-                let presentCount = 0;
-                logsForDay.forEach(log => {
-                    const presentList = (log['उपस्थिताः (Present)'] || '').toLowerCase();
-                    if (presentList.includes(name.toLowerCase())) {
-                        presentCount++;
-                    }
-                });
-                
-                const totalCount = logsForDay.length;
-                
-                if (presentCount === totalCount) {
-                    // All present - Green
-                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #E8F5E9; border: 1px solid #E0E0E0;">
-                        <span style="color: #1B5E20; font-weight: 600; font-size: 1.1rem;">✓</span>
-                    </td>`;
-                } else if (presentCount > 0) {
-                    // Partial - Yellow
-                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #FFFDE7; border: 1px solid #E0E0E0;">
-                        <span style="color: #B76E00; font-weight: 600; font-size: 1rem;">~</span>
-                    </td>`;
-                } else {
-                    // All absent - Red
-                    cellHtml = `<td style="padding: 6px 4px; text-align: center; background: #FFEBEE; border: 1px solid #E0E0E0;">
-                        <span style="color: #C62828; font-weight: 600; font-size: 1.1rem;">✗</span>
-                    </td>`;
-                }
+                // All logged classes absent - Red
+                cellHtml = `<td class="att-cell att-absent" data-date="${dateAttr}" data-student="${nameAttr}" data-gana="${escapeHtml(student.gana || "")}" style="${baseStyle} background: #FFEBEE; border: 1px solid #E0E0E0; color: #C62828; font-size: 1.1rem;">
+                    ✗
+                </td>`;
             }
             rowsHtml += cellHtml;
         }
@@ -2455,6 +2442,226 @@ function renderAttendanceMatrix() {
     }
     
     container.innerHTML = headerHtml + rowsHtml + `</tbody></table>`;
+    
+    initAttendanceMatrixInteractivity();
+}
+
+// ============================================================
+// ATTENDANCE CLASS-WISE BREAKDOWN POPOVER (Upasthiti View)
+// ============================================================
+
+let attendanceDetailPopover = null;
+let attendancePopoverTimer = null;
+let attendanceDetailOpenKey = null;
+let attPopoverHovered = false;
+
+function hideAttendanceDetailPopover() {
+    clearTimeout(attendancePopoverTimer);
+    attendancePopoverTimer = null;
+    if (attendanceDetailPopover) {
+        attendanceDetailPopover.remove();
+        attendanceDetailPopover = null;
+    }
+    attendanceDetailOpenKey = null;
+}
+
+// Scheduled timetable classes for a student's Gana (excluding non-class duties)
+function getStudentScheduledClasses(student) {
+    const classes = [];
+    const seen = new Set();
+    const gana = student.gana || '';
+    for (const [acharya, entries] of Object.entries(timetableData || {})) {
+        (entries || []).forEach(cls => {
+            const clsGana = cls.gana || '';
+            if (!clsGana || clsGana === 'इतरकार्यम्' || clsGana === 'दायित्वम्') return;
+            const tokens = clsGana.split(' + ').map(g => g.trim());
+            if (!tokens.includes(gana)) return;
+            const key = acharya + '|' + cls.subject;
+            if (seen.has(key)) return;
+            seen.add(key);
+            classes.push({ acharya: acharya, subject: cls.subject || '', time: cls.time || '', key });
+        });
+    }
+    return classes;
+}
+
+function findClassLog(dateStr, acharya, subject, gana) {
+    return (fetchedLogs || []).find(log => {
+        if (log.normalizedDate !== dateStr) return false;
+        if ((log['आचार्यः (Acharya)'] || '') !== acharya) return false;
+        if ((log['विषयः (Subject)'] || '') !== subject) return false;
+        const logGana = log['गणः (Class/Gana)'] || '';
+        const tokens = logGana.split(' + ').map(g => g.trim());
+        return tokens.includes(gana) || logGana.includes(gana);
+    });
+}
+
+// Per-student breakdown for a date: every scheduled class and its attendance status.
+// Classes without a submitted पाठोल्लेखः are marked 'unlogged' (rendered as - अलिखितः).
+function buildStudentDayBreakdown(student, dateStr) {
+    const rows = [];
+    const classes = getStudentScheduledClasses(student);
+    let loggedCount = 0;
+    let presentCount = 0;
+    classes.forEach(cls => {
+        const log = findClassLog(dateStr, cls.acharya, cls.subject, student.gana || '');
+        let status = 'unlogged';
+        if (log) {
+            loggedCount++;
+            const present = (log['उपस्थिताः (Present)'] || '').toLowerCase().includes((student.name || '').toLowerCase());
+            status = present ? 'present' : 'absent';
+            if (present) presentCount++;
+        }
+        rows.push({ cls, status });
+    });
+    return { classes, rows, loggedCount, presentCount };
+}
+
+function buildAttendancePopoverHtml(student, dateStr, bd) {
+    const d = new Date(dateStr + 'T00:00:00');
+    const dayName = ['भानुवासरः', 'सोमवासरः', 'मङ्गलवासरः', 'बुधवासरः', 'गुरुवासरः', 'शुक्रवासरः', 'शनिवासरः'][d.getDay()] || '';
+    const dateLabel = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} — ${dayName}`;
+    let rowsHtml = '';
+    if (bd.rows.length === 0) {
+        rowsHtml = `<tr><td colspan="3" class="att-popover-nodata">अस्मिन् गणे अस्मिन् दिवसे कोऽपि पाठः न आयातः। (No scheduled classes for this Gana on this date)</td></tr>`;
+    } else {
+        bd.rows.forEach(r => {
+            let badge;
+            if (r.status === 'present') badge = '<span class="att-popover-badge present">✅ उपस्थितः</span>';
+            else if (r.status === 'absent') badge = '<span class="att-popover-badge absent">❌ अनुपस्थितः</span>';
+            else badge = '<span class="att-popover-badge unlogged">- अलिखितः</span>';
+            const timeTxt = r.cls.time ? ` ${escapeHtml(r.cls.time)}` : '';
+            rowsHtml += `<tr>
+                <td style="font-weight: 600; white-space: nowrap;">${escapeHtml(r.cls.subject)}${timeTxt}</td>
+                <td>${escapeHtml(r.cls.acharya)}</td>
+                <td>${badge}</td>
+            </tr>`;
+        });
+    }
+    return `<div class="attendance-detail-popover-header">
+        <div>उपस्थिति-विवरणम् (Class-wise Breakdown)</div>
+        <button class="att-popover-close" onclick="hideAttendancePopover()">✕</button>
+    </div>
+    <div class="att-popover-meta">
+        <span><strong>छात्रः:</strong> ${escapeHtml(student.name)}</span>
+        <span><strong>गणः:</strong> ${escapeHtml(student.gana || '')}</span>
+        <span><strong>दिनाङ्कः:</strong> ${dateLabel}</span>
+    </div>
+    <table>
+        <thead><tr><th>विषयः (Subject)</th><th>आचार्यः (Acharya)</th><th>स्थितिः (Status)</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="att-popover-summary">
+        लिखितः ${bd.loggedCount} / ${bd.rows.length} पाठाः &bull; उपस्थितः ${bd.presentCount}
+    </div>
+    <div class="att-popover-hint">बाह्यं क्लिक् करतु वा Esc दबैत् &mdash; Tap outside or press Esc to close</div>
+    `;
+}
+
+function positionAttendanceDetailPopover(pop, cell) {
+    pop.style.visibility = 'hidden';
+    pop.style.display = 'block';
+    pop.style.left = '0';
+    pop.style.top = '0';
+    const brect = pop.getBoundingClientRect();
+    const crect = cell.getBoundingClientRect();
+    const scrollX = window.pageXOffset || document.documentElement.scrollLeft;
+    const scrollY = window.pageYOffset || document.documentElement.scrollTop;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = 8;
+    let left = crect.left + scrollX;
+    let top = crect.bottom + scrollY + pad;
+    if (top + brect.height > vh + scrollY - pad) {
+        top = crect.top + scrollY - brect.height - pad;
+    }
+    if (left + brect.width > vw + scrollX - pad) left = vw + scrollX - brect.width - pad;
+    if (left < scrollX + pad) left = scrollX + pad;
+    if (top < scrollY + pad) top = scrollY + pad;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.style.visibility = '';
+    pop.style.display = '';
+}
+
+function showAttendanceDetailPopover(cell) {
+    hideAttendanceDetailPopover();
+    const dateStr = cell.dataset.date;
+    const studentName = cell.dataset.student;
+    if (!dateStr || !studentName) return;
+    const student = (studentsData || []).find(s => s.name === studentName);
+    if (!student) return;
+    const bd = buildStudentDayBreakdown(student, dateStr);
+    const pop = document.createElement('div');
+    pop.id = 'attendanceDetailPopover';
+    pop.className = 'attendance-detail-popover';
+    pop.innerHTML = buildAttendancePopoverHtml(student, dateStr, bd);
+    document.body.appendChild(pop);
+    positionAttendanceDetailPopover(pop, cell);
+    requestAnimationFrame(() => {
+        if (pop) pop.classList.add('visible');
+    });
+    attendanceDetailPopover = pop;
+    attendanceOpenKey = dateStr + '|' + studentName;
+}
+
+function initAttendanceMatrixInteractivity() {
+    if (window.attendanceInteractivityInitialized) return;
+    window.attendanceInteractivityInitialized = true;
+    const container = document.getElementById('attendanceMatrixContainer');
+    if (!container) return;
+
+    // Hover (desktop) — show popover on cell mouseover
+    container.addEventListener('mouseover', e => {
+        const cell = e.target.closest('.att-cell');
+        if (!cell) return;
+        clearTimeout(attendancePopoverTimer);
+        const key = cell.dataset.date + '|' + cell.dataset.student;
+        if (key === attendanceDetailOpenKey && attendanceDetailPopover) return;
+        showAttendanceDetailPopover(cell);
+    });
+
+    // Hide when leaving the cell unless the mouse enters the popover
+    container.addEventListener('mouseout', e => {
+        const cell = e.target.closest('.att-cell');
+        if (!cell) return;
+        attendancePopoverTimer = setTimeout(() => {
+            if (!attPopoverHovered && attendanceDetailPopover) hideAttendanceDetailPopover();
+        }, 180);
+    });
+
+    // Click/tap (desktop & mobile) — toggle popover on the cell
+    container.addEventListener('click', e => {
+        const cell = e.target.closest('.att-cell');
+        if (!cell) return;
+        const key = cell.dataset.date + '|' + cell.dataset.student;
+        if (key === attendanceDetailOpenKey && attendanceDetailPopover) {
+            hideAttendanceDetailPopover();
+            return;
+        }
+        showAttendanceDetailPopover(cell);
+    });
+
+    document.addEventListener('mouseover', e => {
+        if (e.target.closest('#attendanceDetailPopover')) attPopoverHovered = true;
+    });
+    document.addEventListener('mouseout', e => {
+        if (!e.target.closest('#attendanceDetailPopover')) attPopoverHovered = false;
+    });
+
+    // Click outside / close button / Escape to dismiss
+    document.addEventListener('click', e => {
+        if (!attendanceDetailPopover) return;
+        if (e.target.closest('.att-popover-close')) {
+            hideAttendanceDetailPopover();
+            return;
+        }
+        if (e.target.closest('#attendanceDetailPopover') || e.target.closest('.att-cell')) return;
+        hideAttendanceDetailPopover();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && attendanceDetailPopover) hideAttendanceDetailPopover();
+    });
 }
 
 // ============================================================
